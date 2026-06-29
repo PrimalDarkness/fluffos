@@ -1,12 +1,14 @@
-#include "vm/internal/base/number.h"
+#pragma once
 
-// in compiler.h
-struct argument_t;
+#include "base/std.h"
 
-// Opaque forward declarations
-struct parse_node_t;
-struct ident_hash_elem_t;
-struct function_context_t;
+#include "vm/vm.h"
+#include "vm/internal/base/machine.h"
+#include "compiler/internal/compiler.h"
+#include "compiler/internal/lex.h"
+#include "compiler/internal/scratchpad.h"
+#include "compiler/internal/generate.h"
+#include "include/opcodes_extra.h"
 
 // Structs used by value in rule helpers — must match grammar.y %union fields.
 typedef struct {
@@ -33,6 +35,20 @@ void rule_func(parse_node_t **function, LPC_INT type, LPC_INT optional_star, cha
                argument_t argument, LPC_INT *func_types, parse_node_t **block_or_semi);
 struct ident_hash_elem_t *rule_define_class(LPC_INT *classname_idx_out, char *class_name);
 void rule_define_class_members(struct ident_hash_elem_t *class_ihe, LPC_INT classname_idx);
+
+// Helpers that eliminate direct macro / global-variable access from grammar.y.
+// These are all thin wrappers over one-liners that need compiler.h internals.
+LPC_INT rule_loop_open();
+LPC_INT rule_special_context_open();
+LPC_INT rule_block_open();
+void rule_number(parse_node_t **result, LPC_INT val);
+void rule_real(parse_node_t **result, LPC_FLOAT val);
+void rule_primary_expr_parameter(parse_node_t **result, LPC_INT n);
+void rule_program_append(parse_node_t **result, parse_node_t *prog, parse_node_t *def);
+void rule_tree_block(parse_node_t **result, parse_node_t *block_node);
+void rule_tree_expr(parse_node_t **result, parse_node_t *expr);
+void rule_opt_semicolon();
+char *rule_string_literal_concat(char *s1, char *s2);
 
 // ============================================================================
 // grammar_rules_types.cc

@@ -10,8 +10,9 @@
 
 #include <fmt/format.h>
 
-extern int context;       // FIXME
-extern int func_present;  // FIXME
+extern int context;       // defined in grammar.autogen.cc (via grammar.y preamble)
+extern int func_present;  // defined in grammar.autogen.cc (via grammar.y preamble)
+extern int num_refs;      // defined in grammar.autogen.cc (via grammar.y preamble)
 
 void rule_program(parse_node_t *program_node) { comp_trees[TREE_MAIN] = program_node; }
 
@@ -313,4 +314,68 @@ void rule_define_class_members(struct ident_hash_elem_t *class_ihe, LPC_INT clas
     }
   }
   free_all_local_names(0);
+}
+
+// ============================================================================
+// Thin wrappers that keep grammar.y free of direct macro / global-var access
+// ============================================================================
+
+LPC_INT rule_loop_open() {
+  LPC_INT saved = context;
+  context = LOOP_CONTEXT;
+  return saved;
+}
+
+LPC_INT rule_special_context_open() {
+  LPC_INT saved = context;
+  context = SPECIAL_CONTEXT;
+  return saved;
+}
+
+LPC_INT rule_block_open() {
+  return (LPC_INT)current_number_of_locals;
+}
+
+void rule_number(parse_node_t **result, LPC_INT val) {
+  CREATE_NUMBER(*result, val);
+}
+
+void rule_real(parse_node_t **result, LPC_FLOAT val) {
+  CREATE_REAL(*result, val);
+}
+
+void rule_primary_expr_parameter(parse_node_t **result, LPC_INT n) {
+  CREATE_PARAMETER(*result, TYPE_ANY, n);
+}
+
+void rule_program_append(parse_node_t **result, parse_node_t *prog, parse_node_t *def) {
+  CREATE_TWO_VALUES(*result, 0, prog, def);
+}
+
+void rule_tree_block(parse_node_t **result, parse_node_t *block_node) {
+#ifdef DEBUG
+  *result = new_node_no_line();
+  lpc_tree_form(block_node, *result);
+#else
+  (void)block_node;
+  *result = nullptr;
+#endif
+}
+
+void rule_tree_expr(parse_node_t **result, parse_node_t *expr) {
+#ifdef DEBUG
+  *result = new_node_no_line();
+  lpc_tree_form(expr, *result);
+#else
+  (void)expr;
+  *result = nullptr;
+#endif
+}
+
+void rule_opt_semicolon() {
+  yywarn("Extra ';'. Ignored.");
+}
+
+char *rule_string_literal_concat(char *s1, char *s2) {
+  return scratch_join(s1, s2);
 }

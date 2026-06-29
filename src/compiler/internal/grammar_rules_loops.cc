@@ -122,12 +122,12 @@ void rule_foreach(decl_t *result, decl_t *vars, parse_node_t *stmt, LPC_INT save
   context = saved_context;
 }
 
-void rule_first_for_expr_expr(decl_t *result, parse_node_t *expr) {
+void rule_for_init_expr(decl_t *result, parse_node_t *expr) {
   result->node = expr;
   result->num = 0;
 }
 
-void rule_first_for_expr_local(decl_t *result, parse_node_t *expr) {
+void rule_for_init_local(decl_t *result, parse_node_t *expr) {
   result->node = expr;
   result->num = 1;
 }
@@ -165,7 +165,7 @@ parse_node_t *rule_statement_expr(parse_node_t *expr) {
   return res;
 }
 
-parse_node_t *rule_statement_decl_block(decl_t decl_val) {
+parse_node_t *rule_statement_compound_stmt(decl_t decl_val) {
   parse_node_t *node = decl_val.node;
   pop_n_locals(decl_val.num);
   return node;

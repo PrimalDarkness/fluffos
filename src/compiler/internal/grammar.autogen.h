@@ -117,17 +117,17 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 172 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 132 "$REPO_ROOT$/src/compiler/internal/grammar.y"
 
-  LPC_INT number;              /* 8 — integers, opcodes, type flags */
-  LPC_FLOAT real;              /* 8 — floating-point literals */
-  char *string;                /* pointer to scratch-allocated string */
-  struct argument_t argument;  /* function parameter list metadata */
+  LPC_INT number;              /* integers, opcodes, type flags */
+  LPC_FLOAT real;              /* floating-point literals */
+  char *string;                /* scratch-allocated string */
+  argument_t argument;         /* function parameter list metadata */
   ident_hash_elem_t *ihe;      /* symbol-table entry for a known name */
   parse_node_t *node;          /* parse-tree node (most non-terminals) */
   function_context_t *contextp; /* saved function-context pointer */
-  decl_t decl;                 /* 9 — block/declaration info (node + local count) */
-  func_block_t func_block;     /* 8 — saved state for anonymous function body */
+  decl_t decl;                 /* block/declaration info (node + local count) */
+  func_block_t func_block;     /* saved state for anonymous function body */
   struct {
     struct ident_hash_elem_t *ihe;
     LPC_INT classname_index;
@@ -140,7 +140,7 @@ union YYSTYPE
   struct {
     LPC_INT saved_context;
     LPC_INT saved_refs;
-  } call_open;                 /* saved context/refs captured at the '(' of a call */
+  } call_open;                 /* context/refs captured at the '(' of a call */
 
 #line 146 "$REPO_ROOT$/build/src/grammar.autogen.h"
 

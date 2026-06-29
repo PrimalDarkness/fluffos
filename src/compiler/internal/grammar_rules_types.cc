@@ -105,14 +105,14 @@ LPC_INT rule_atomic_type_class_identifier(char *identifier) {
   return TYPE_ANY;
 }
 
-LPC_INT rule_new_arg_typed(LPC_INT type_star) {
+LPC_INT rule_param_decl_typed(LPC_INT type_star) {
   if (type_star != TYPE_VOID) {
     add_local_name("", type_star);
   }
   return type_star;
 }
 
-LPC_INT rule_new_arg_typed_name(LPC_INT type_star, char *name, parse_node_t *default_val) {
+LPC_INT rule_param_decl_typed_name(LPC_INT type_star, char *name, parse_node_t *default_val) {
   if (type_star == TYPE_VOID) {
     yyerror("Illegal to declare argument of type void.");
   }
@@ -121,7 +121,7 @@ LPC_INT rule_new_arg_typed_name(LPC_INT type_star, char *name, parse_node_t *def
   return type_star;
 }
 
-LPC_INT rule_new_arg_untyped_name(char *name) {
+LPC_INT rule_param_decl_untyped_name(char *name) {
   if (exact_types) {
     yyerror("Missing type for argument");
   }
