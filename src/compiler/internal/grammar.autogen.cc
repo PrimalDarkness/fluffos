@@ -67,7 +67,7 @@
 
 
 /* First part of user prologue.  */
-#line 10 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 11 "$REPO_ROOT$/src/compiler/internal/grammar.y"
 
 #include "base/std.h"
 #include "compiler/internal/grammar_rules.h"
@@ -199,30 +199,30 @@ enum yysymbol_kind_t
   YYSYMBOL_77_ = 77,                       /* '['  */
   YYSYMBOL_78_ = 78,                       /* ']'  */
   YYSYMBOL_YYACCEPT = 79,                  /* $accept  */
-  YYSYMBOL_all = 80,                       /* all  */
-  YYSYMBOL_program = 81,                   /* program  */
-  YYSYMBOL_opt_semicolon = 82,             /* opt_semicolon  */
-  YYSYMBOL_def = 83,                       /* def  */
-  YYSYMBOL_function = 84,                  /* function  */
-  YYSYMBOL_85_1 = 85,                      /* @1  */
-  YYSYMBOL_86_2 = 86,                      /* @2  */
-  YYSYMBOL_block_or_semi = 87,             /* block_or_semi  */
-  YYSYMBOL_statement = 88,                 /* statement  */
-  YYSYMBOL_return = 89,                    /* return  */
-  YYSYMBOL_cond = 90,                      /* cond  */
-  YYSYMBOL_optional_else_part = 91,        /* optional_else_part  */
-  YYSYMBOL_while = 92,                     /* while  */
-  YYSYMBOL_93_3 = 93,                      /* @3  */
-  YYSYMBOL_do = 94,                        /* do  */
-  YYSYMBOL_95_4 = 95,                      /* @4  */
-  YYSYMBOL_for = 96,                       /* for  */
-  YYSYMBOL_97_5 = 97,                      /* @5  */
-  YYSYMBOL_foreach = 98,                   /* foreach  */
-  YYSYMBOL_99_6 = 99,                      /* @6  */
-  YYSYMBOL_switch = 100,                   /* switch  */
-  YYSYMBOL_block = 101,                    /* block  */
-  YYSYMBOL_102_7 = 102,                    /* @7  */
-  YYSYMBOL_block_statements = 103,         /* block_statements  */
+  YYSYMBOL_loop_start = 80,                /* loop_start  */
+  YYSYMBOL_foreach_start = 81,             /* foreach_start  */
+  YYSYMBOL_block_start = 82,               /* block_start  */
+  YYSYMBOL_special_context_start = 83,     /* special_context_start  */
+  YYSYMBOL_dollar_start = 84,              /* dollar_start  */
+  YYSYMBOL_all = 85,                       /* all  */
+  YYSYMBOL_program = 86,                   /* program  */
+  YYSYMBOL_opt_semicolon = 87,             /* opt_semicolon  */
+  YYSYMBOL_def = 88,                       /* def  */
+  YYSYMBOL_function = 89,                  /* function  */
+  YYSYMBOL_90_1 = 90,                      /* @1  */
+  YYSYMBOL_91_2 = 91,                      /* @2  */
+  YYSYMBOL_block_or_semi = 92,             /* block_or_semi  */
+  YYSYMBOL_statement = 93,                 /* statement  */
+  YYSYMBOL_stmt_return = 94,               /* stmt_return  */
+  YYSYMBOL_stmt_cond = 95,                 /* stmt_cond  */
+  YYSYMBOL_optional_else_part = 96,        /* optional_else_part  */
+  YYSYMBOL_stmt_while = 97,                /* stmt_while  */
+  YYSYMBOL_stmt_do = 98,                   /* stmt_do  */
+  YYSYMBOL_stmt_for = 99,                  /* stmt_for  */
+  YYSYMBOL_stmt_foreach = 100,             /* stmt_foreach  */
+  YYSYMBOL_stmt_switch = 101,              /* stmt_switch  */
+  YYSYMBOL_block = 102,                    /* block  */
+  YYSYMBOL_statements = 103,               /* statements  */
   YYSYMBOL_local_decl_statement_header = 104, /* local_decl_statement_header  */
   YYSYMBOL_local_declaration_statement = 105, /* local_declaration_statement  */
   YYSYMBOL_local_decl_header = 106,        /* local_decl_header  */
@@ -231,74 +231,71 @@ enum yysymbol_kind_t
   YYSYMBOL_expr = 109,                     /* expr  */
   YYSYMBOL_lvalue = 110,                   /* lvalue  */
   YYSYMBOL_primary_expr = 111,             /* primary_expr  */
-  YYSYMBOL_112_8 = 112,                    /* @8  */
-  YYSYMBOL_call_open = 113,                /* call_open  */
-  YYSYMBOL_function_call = 114,            /* function_call  */
-  YYSYMBOL_sscanf = 115,                   /* sscanf  */
-  YYSYMBOL_parse_command = 116,            /* parse_command  */
-  YYSYMBOL_catch = 117,                    /* catch  */
-  YYSYMBOL_118_9 = 118,                    /* @9  */
-  YYSYMBOL_time_expression = 119,          /* time_expression  */
-  YYSYMBOL_120_10 = 120,                   /* @10  */
-  YYSYMBOL_tree = 121,                     /* tree  */
-  YYSYMBOL_switch_header = 122,            /* switch_header  */
-  YYSYMBOL_switch_block = 123,             /* switch_block  */
-  YYSYMBOL_case = 124,                     /* case  */
-  YYSYMBOL_case_label = 125,               /* case_label  */
-  YYSYMBOL_for_expr = 126,                 /* for_expr  */
-  YYSYMBOL_for_init = 127,                 /* for_init  */
-  YYSYMBOL_foreach_var = 128,              /* foreach_var  */
-  YYSYMBOL_foreach_vars = 129,             /* foreach_vars  */
-  YYSYMBOL_type_decl = 130,                /* type_decl  */
-  YYSYMBOL_class_header = 131,             /* class_header  */
-  YYSYMBOL_member_list = 132,              /* member_list  */
-  YYSYMBOL_133_11 = 133,                   /* $@11  */
-  YYSYMBOL_member_name_list = 134,         /* member_name_list  */
-  YYSYMBOL_member_name = 135,              /* member_name  */
-  YYSYMBOL_class_init = 136,               /* class_init  */
-  YYSYMBOL_opt_class_init = 137,           /* opt_class_init  */
-  YYSYMBOL_type = 138,                     /* type  */
-  YYSYMBOL_type_modifier_list = 139,       /* type_modifier_list  */
-  YYSYMBOL_opt_basic_type = 140,           /* opt_basic_type  */
-  YYSYMBOL_basic_type = 141,               /* basic_type  */
-  YYSYMBOL_opt_atomic_type = 142,          /* opt_atomic_type  */
-  YYSYMBOL_atomic_type = 143,              /* atomic_type  */
-  YYSYMBOL_arg_type = 144,                 /* arg_type  */
-  YYSYMBOL_cast = 145,                     /* cast  */
-  YYSYMBOL_optional_star = 146,            /* optional_star  */
-  YYSYMBOL_identifier = 147,               /* identifier  */
-  YYSYMBOL_new_local_name = 148,           /* new_local_name  */
-  YYSYMBOL_efun_override = 149,            /* efun_override  */
-  YYSYMBOL_function_name = 150,            /* function_name  */
-  YYSYMBOL_inheritance = 151,              /* inheritance  */
-  YYSYMBOL_modifier_change = 152,          /* modifier_change  */
-  YYSYMBOL_argument = 153,                 /* argument  */
-  YYSYMBOL_argument_list = 154,            /* argument_list  */
-  YYSYMBOL_param_decl = 155,               /* param_decl  */
-  YYSYMBOL_optional_default_arg_value = 156, /* optional_default_arg_value  */
-  YYSYMBOL_local_name_list = 157,          /* local_name_list  */
-  YYSYMBOL_new_local_def = 158,            /* new_local_def  */
-  YYSYMBOL_single_new_local_def = 159,     /* single_new_local_def  */
-  YYSYMBOL_single_new_local_def_with_init = 160, /* single_new_local_def_with_init  */
-  YYSYMBOL_name_list = 161,                /* name_list  */
-  YYSYMBOL_new_name = 162,                 /* new_name  */
-  YYSYMBOL_lambda_return_type = 163,       /* lambda_return_type  */
-  YYSYMBOL_functional_open = 164,          /* functional_open  */
-  YYSYMBOL_assoc_pair = 165,               /* assoc_pair  */
-  YYSYMBOL_spread_expr = 166,              /* spread_expr  */
-  YYSYMBOL_arg_list = 167,                 /* arg_list  */
-  YYSYMBOL_opt_arg_list = 168,             /* opt_arg_list  */
-  YYSYMBOL_pair_list = 169,                /* pair_list  */
-  YYSYMBOL_opt_pair_list = 170,            /* opt_pair_list  */
-  YYSYMBOL_lvalue_list = 171,              /* lvalue_list  */
-  YYSYMBOL_expr_or_block = 172,            /* expr_or_block  */
-  YYSYMBOL_ref = 173,                      /* ref  */
-  YYSYMBOL_string = 174,                   /* string  */
-  YYSYMBOL_string_literal = 175,           /* string_literal  */
-  YYSYMBOL_string_const = 176,             /* string_const  */
-  YYSYMBOL_number = 177,                   /* number  */
-  YYSYMBOL_real = 178,                     /* real  */
-  YYSYMBOL_constant = 179                  /* constant  */
+  YYSYMBOL_call_open = 112,                /* call_open  */
+  YYSYMBOL_function_call = 113,            /* function_call  */
+  YYSYMBOL_sscanf = 114,                   /* sscanf  */
+  YYSYMBOL_parse_command = 115,            /* parse_command  */
+  YYSYMBOL_catch = 116,                    /* catch  */
+  YYSYMBOL_time_expression = 117,          /* time_expression  */
+  YYSYMBOL_tree = 118,                     /* tree  */
+  YYSYMBOL_switch_header = 119,            /* switch_header  */
+  YYSYMBOL_switch_block = 120,             /* switch_block  */
+  YYSYMBOL_case = 121,                     /* case  */
+  YYSYMBOL_case_label = 122,               /* case_label  */
+  YYSYMBOL_for_expr = 123,                 /* for_expr  */
+  YYSYMBOL_for_init = 124,                 /* for_init  */
+  YYSYMBOL_foreach_var = 125,              /* foreach_var  */
+  YYSYMBOL_foreach_vars = 126,             /* foreach_vars  */
+  YYSYMBOL_type_decl = 127,                /* type_decl  */
+  YYSYMBOL_class_header = 128,             /* class_header  */
+  YYSYMBOL_member_list = 129,              /* member_list  */
+  YYSYMBOL_130_3 = 130,                    /* $@3  */
+  YYSYMBOL_member_name_list = 131,         /* member_name_list  */
+  YYSYMBOL_member_name = 132,              /* member_name  */
+  YYSYMBOL_class_init = 133,               /* class_init  */
+  YYSYMBOL_opt_class_init = 134,           /* opt_class_init  */
+  YYSYMBOL_type = 135,                     /* type  */
+  YYSYMBOL_type_modifier_list = 136,       /* type_modifier_list  */
+  YYSYMBOL_opt_basic_type = 137,           /* opt_basic_type  */
+  YYSYMBOL_basic_type = 138,               /* basic_type  */
+  YYSYMBOL_opt_atomic_type = 139,          /* opt_atomic_type  */
+  YYSYMBOL_atomic_type = 140,              /* atomic_type  */
+  YYSYMBOL_arg_type = 141,                 /* arg_type  */
+  YYSYMBOL_cast = 142,                     /* cast  */
+  YYSYMBOL_optional_star = 143,            /* optional_star  */
+  YYSYMBOL_identifier = 144,               /* identifier  */
+  YYSYMBOL_new_local_name = 145,           /* new_local_name  */
+  YYSYMBOL_efun_override = 146,            /* efun_override  */
+  YYSYMBOL_function_name = 147,            /* function_name  */
+  YYSYMBOL_inheritance = 148,              /* inheritance  */
+  YYSYMBOL_modifier_change = 149,          /* modifier_change  */
+  YYSYMBOL_argument = 150,                 /* argument  */
+  YYSYMBOL_argument_list = 151,            /* argument_list  */
+  YYSYMBOL_param_decl = 152,               /* param_decl  */
+  YYSYMBOL_optional_default_arg_value = 153, /* optional_default_arg_value  */
+  YYSYMBOL_local_name_list = 154,          /* local_name_list  */
+  YYSYMBOL_new_local_def = 155,            /* new_local_def  */
+  YYSYMBOL_single_new_local_def = 156,     /* single_new_local_def  */
+  YYSYMBOL_single_new_local_def_with_init = 157, /* single_new_local_def_with_init  */
+  YYSYMBOL_name_list = 158,                /* name_list  */
+  YYSYMBOL_new_name = 159,                 /* new_name  */
+  YYSYMBOL_lambda_return_type = 160,       /* lambda_return_type  */
+  YYSYMBOL_functional_open = 161,          /* functional_open  */
+  YYSYMBOL_assoc_pair = 162,               /* assoc_pair  */
+  YYSYMBOL_spread_expr = 163,              /* spread_expr  */
+  YYSYMBOL_arg_list = 164,                 /* arg_list  */
+  YYSYMBOL_opt_arg_list = 165,             /* opt_arg_list  */
+  YYSYMBOL_pair_list = 166,                /* pair_list  */
+  YYSYMBOL_opt_pair_list = 167,            /* opt_pair_list  */
+  YYSYMBOL_lvalue_list = 168,              /* lvalue_list  */
+  YYSYMBOL_expr_or_block = 169,            /* expr_or_block  */
+  YYSYMBOL_ref = 170,                      /* ref  */
+  YYSYMBOL_string = 171,                   /* string  */
+  YYSYMBOL_string_literal = 172,           /* string_literal  */
+  YYSYMBOL_string_const = 173,             /* string_const  */
+  YYSYMBOL_number = 174,                   /* number  */
+  YYSYMBOL_real = 175,                     /* real  */
+  YYSYMBOL_constant = 176                  /* constant  */
 };
 typedef enum yysymbol_kind_t yysymbol_kind_t;
 
@@ -614,9 +611,9 @@ union yyalloc
 /* YYNTOKENS -- Number of terminals.  */
 #define YYNTOKENS  79
 /* YYNNTS -- Number of nonterminals.  */
-#define YYNNTS  101
+#define YYNNTS  98
 /* YYNRULES -- Number of rules.  */
-#define YYNRULES  267
+#define YYNRULES  264
 /* YYNSTATES -- Number of states.  */
 #define YYNSTATES  515
 
@@ -673,33 +670,33 @@ static const yytype_int8 yytranslate[] =
 /* YYRLINE[YYN] -- Source line where rule number YYN was defined.  */
 static const yytype_int16 yyrline[] =
 {
-       0,   205,   205,   210,   211,   216,   217,   228,   229,   230,
-     231,   232,   249,   251,   248,   258,   259,   260,   270,   271,
-     272,   273,   274,   275,   276,   277,   278,   279,   280,   281,
-     287,   288,   293,   298,   299,   306,   305,   313,   313,   322,
-     321,   331,   330,   338,   350,   350,   357,   359,   361,   363,
-     369,   373,   379,   383,   385,   404,   405,   409,   410,   411,
-     413,   414,   415,   416,   418,   419,   420,   422,   423,   424,
-     425,   427,   428,   430,   431,   432,   433,   434,   436,   437,
-     438,   439,   440,   441,   443,   444,   446,   447,   448,   449,
-     450,   451,   456,   465,   466,   467,   468,   469,   470,   471,
-     472,   476,   476,   480,   481,   485,   487,   489,   491,   493,
-     495,   497,   499,   501,   504,   506,   511,   518,   520,   522,
-     526,   527,   537,   550,   552,   554,   556,   558,   560,   562,
-     564,   566,   577,   583,   590,   590,   598,   598,   605,   607,
-     618,   624,   625,   626,   632,   634,   636,   638,   640,   647,
-     648,   658,   659,   664,   666,   672,   673,   674,   679,   681,
-     692,   698,   704,   705,   705,   711,   712,   717,   722,   727,
-     728,   740,   745,   746,   751,   752,   757,   758,   763,   764,
-     769,   770,   771,   776,   777,   782,   787,   788,   798,   799,
-     804,   805,   810,   811,   821,   822,   823,   824,   829,   835,
-     845,   847,   848,   854,   856,   866,   868,   870,   876,   877,
-     882,   884,   890,   892,   898,   904,   915,   916,   921,   922,
-     933,   941,   942,   952,   957,   958,   963,   965,   972,   973,
-     974,   979,   981,   988,   989,   990,   995,   996,  1001,  1002,
-    1007,  1017,  1024,  1025,  1031,  1032,  1033,  1037,  1041,  1047,
-    1048,  1049,  1050,  1051,  1052,  1053,  1054,  1055,  1056,  1057,
-    1058,  1059,  1060,  1061,  1062,  1063,  1064,  1065
+       0,   206,   206,   207,   208,   209,   210,   219,   224,   225,
+     230,   231,   242,   243,   244,   245,   246,   263,   265,   262,
+     272,   273,   274,   284,   285,   286,   287,   288,   289,   290,
+     291,   292,   293,   294,   295,   301,   302,   307,   312,   313,
+     318,   324,   330,   336,   342,   354,   360,   362,   364,   366,
+     372,   376,   382,   386,   388,   407,   408,   412,   413,   414,
+     416,   417,   418,   419,   421,   422,   423,   425,   426,   427,
+     428,   430,   431,   433,   434,   435,   436,   437,   439,   440,
+     441,   442,   443,   444,   446,   447,   449,   450,   451,   452,
+     453,   454,   459,   468,   469,   470,   471,   472,   473,   474,
+     475,   478,   482,   483,   487,   489,   491,   493,   495,   497,
+     499,   501,   503,   506,   508,   513,   520,   522,   524,   528,
+     529,   539,   552,   554,   556,   558,   560,   562,   564,   566,
+     568,   579,   585,   591,   597,   603,   605,   616,   622,   623,
+     624,   630,   632,   634,   636,   638,   645,   646,   656,   657,
+     662,   664,   670,   671,   672,   677,   679,   690,   696,   702,
+     703,   703,   709,   710,   715,   720,   725,   726,   738,   743,
+     744,   749,   750,   755,   756,   761,   762,   767,   768,   769,
+     774,   775,   780,   785,   786,   796,   797,   802,   803,   808,
+     809,   819,   820,   821,   822,   827,   833,   843,   845,   846,
+     852,   854,   864,   866,   868,   874,   875,   880,   882,   888,
+     890,   896,   902,   913,   914,   919,   920,   931,   939,   940,
+     950,   955,   956,   961,   963,   970,   971,   972,   977,   979,
+     986,   987,   988,   993,   994,   999,  1000,  1005,  1015,  1022,
+    1023,  1029,  1030,  1031,  1035,  1039,  1045,  1046,  1047,  1048,
+    1049,  1050,  1051,  1052,  1053,  1054,  1055,  1056,  1057,  1058,
+    1059,  1060,  1061,  1062,  1063
 };
 #endif
 
@@ -729,22 +726,23 @@ yysymbol_name (yysymbol_kind_t yysymbol)
   "L_PARAMETER", "L_TREE", "L_PREPROCESSOR_COMMAND", "LOWER_THAN_ELSE",
   "'?'", "'|'", "'^'", "'&'", "L_EQ", "L_NE", "'<'", "'+'", "'-'", "'*'",
   "'%'", "'/'", "'~'", "';'", "'('", "')'", "'{'", "'}'", "','", "':'",
-  "'$'", "'['", "']'", "$accept", "all", "program", "opt_semicolon", "def",
-  "function", "@1", "@2", "block_or_semi", "statement", "return", "cond",
-  "optional_else_part", "while", "@3", "do", "@4", "for", "@5", "foreach",
-  "@6", "switch", "block", "@7", "block_statements",
-  "local_decl_statement_header", "local_declaration_statement",
-  "local_decl_header", "local_declarations", "comma_expr", "expr",
-  "lvalue", "primary_expr", "@8", "call_open", "function_call", "sscanf",
-  "parse_command", "catch", "@9", "time_expression", "@10", "tree",
-  "switch_header", "switch_block", "case", "case_label", "for_expr",
-  "for_init", "foreach_var", "foreach_vars", "type_decl", "class_header",
-  "member_list", "$@11", "member_name_list", "member_name", "class_init",
-  "opt_class_init", "type", "type_modifier_list", "opt_basic_type",
-  "basic_type", "opt_atomic_type", "atomic_type", "arg_type", "cast",
-  "optional_star", "identifier", "new_local_name", "efun_override",
-  "function_name", "inheritance", "modifier_change", "argument",
-  "argument_list", "param_decl", "optional_default_arg_value",
+  "'$'", "'['", "']'", "$accept", "loop_start", "foreach_start",
+  "block_start", "special_context_start", "dollar_start", "all", "program",
+  "opt_semicolon", "def", "function", "@1", "@2", "block_or_semi",
+  "statement", "stmt_return", "stmt_cond", "optional_else_part",
+  "stmt_while", "stmt_do", "stmt_for", "stmt_foreach", "stmt_switch",
+  "block", "statements", "local_decl_statement_header",
+  "local_declaration_statement", "local_decl_header", "local_declarations",
+  "comma_expr", "expr", "lvalue", "primary_expr", "call_open",
+  "function_call", "sscanf", "parse_command", "catch", "time_expression",
+  "tree", "switch_header", "switch_block", "case", "case_label",
+  "for_expr", "for_init", "foreach_var", "foreach_vars", "type_decl",
+  "class_header", "member_list", "$@3", "member_name_list", "member_name",
+  "class_init", "opt_class_init", "type", "type_modifier_list",
+  "opt_basic_type", "basic_type", "opt_atomic_type", "atomic_type",
+  "arg_type", "cast", "optional_star", "identifier", "new_local_name",
+  "efun_override", "function_name", "inheritance", "modifier_change",
+  "argument", "argument_list", "param_decl", "optional_default_arg_value",
   "local_name_list", "new_local_def", "single_new_local_def",
   "single_new_local_def_with_init", "name_list", "new_name",
   "lambda_return_type", "functional_open", "assoc_pair", "spread_expr",
@@ -756,12 +754,12 @@ yysymbol_name (yysymbol_kind_t yysymbol)
 }
 #endif
 
-#define YYPACT_NINF (-409)
+#define YYPACT_NINF (-404)
 
 #define yypact_value_is_default(Yyn) \
   ((Yyn) == YYPACT_NINF)
 
-#define YYTABLE_NINF (-236)
+#define YYTABLE_NINF (-233)
 
 #define yytable_value_is_error(Yyn) \
   0
@@ -770,58 +768,58 @@ yysymbol_name (yysymbol_kind_t yysymbol)
    STATE-NUM.  */
 static const yytype_int16 yypact[] =
 {
-    -409,    42,    51,  -409,    56,    17,  -409,  -409,  -409,    16,
-       9,  -409,  -409,  -409,  -409,  -409,    18,  -409,   197,    61,
-      32,  -409,    28,   205,  -409,  -409,  -409,   103,   117,   236,
-    -409,  -409,  -409,  -409,    -1,  -409,    16,  -409,    28,    99,
-     -33,   115,   150,   156,  -409,  -409,  -409,    16,  1654,   100,
-     197,  -409,     1,  -409,    28,  -409,  -409,   169,   191,   197,
-     283,  -409,  -409,   245,   107,   139,   273,   296,   296,  1654,
-     197,  1210,   540,  1654,  -409,   297,  -409,  -409,   315,  -409,
-     320,  -409,   125,  1654,  1654,   914,   325,  1176,   333,   154,
-    -409,  -409,  -409,  -409,  -409,  -409,  1654,   370,   340,   340,
-     341,   226,   296,  -409,    99,  -409,  -409,   175,   399,  -409,
-    -409,  -409,    16,  -409,  1654,   197,  -409,  1284,    37,  1358,
-    -409,    63,  -409,  -409,  -409,   954,  -409,   339,   343,  1694,
-    -409,   346,   336,   259,  1176,   340,  1654,   222,  1654,   222,
-     367,  1284,  1654,  -409,  -409,  -409,  -409,   147,  1654,    98,
-      16,  -409,  1654,  1654,  1654,  1654,  1654,  1654,  1654,  1654,
+    -404,    36,   195,  -404,    40,   -12,  -404,  -404,  -404,    41,
+      57,  -404,  -404,  -404,  -404,  -404,    93,  -404,   252,    22,
+      56,  -404,     9,   292,  -404,  -404,  -404,    94,   119,   370,
+    -404,  -404,  -404,  -404,     2,  -404,    41,  -404,     9,   176,
+     -18,   120,   141,   162,  -404,  -404,  -404,    41,  1654,   197,
+     252,  -404,   114,  -404,     9,  -404,  -404,   199,   214,   252,
+     294,  -404,  -404,   290,   -15,    30,   295,   296,   296,  1654,
+     252,  1210,   540,  1654,  -404,   275,  -404,  -404,   282,  -404,
+     300,  -404,    -6,  1654,  1654,   914,   306,  1176,   193,   233,
+    -404,  -404,  -404,  -404,  -404,  -404,  1654,   323,   310,   310,
+     315,   167,   296,  -404,   176,  -404,  -404,    81,   352,  -404,
+    -404,  -404,    41,  -404,  1654,   252,  -404,  1284,   189,  1358,
+    -404,   132,  -404,  -404,  -404,   954,  -404,   316,   322,  1694,
+    -404,   339,   336,   200,  1176,   310,  1654,   224,  1654,   224,
+     366,  1284,  1654,  -404,  -404,  -404,  -404,   106,  1654,    75,
+      41,  -404,  1654,  1654,  1654,  1654,  1654,  1654,  1654,  1654,
     1654,  1654,  1654,  1654,  1654,  1654,  1654,  1654,  1654,  1654,
-    -409,  -409,  1654,   197,   197,  1062,  -409,   197,  1284,  1284,
-     175,  1654,   350,  -409,  -409,  -409,   375,    16,  -409,   352,
-      33,  -409,  -409,  1176,  -409,   353,  -409,  -409,  -409,  1136,
-     354,  1654,   616,   355,  1654,   363,  1748,  1654,  -409,  -409,
-    1771,  -409,   271,   371,   189,   692,   195,  -409,   380,  1654,
-    1322,  1250,  1032,   254,   254,   244,  1717,   612,   264,  1428,
-     836,   836,   244,   304,   304,  -409,  -409,  -409,  1176,   340,
-    -409,   376,  1654,    27,  -409,   382,   383,   384,   305,  -409,
-    -409,   374,  -409,  -409,   123,  -409,  -409,  -409,  1176,  -409,
-    -409,  1176,  -409,  1654,   196,  1654,  -409,  -409,  -409,  -409,
-      13,   387,   389,   390,  -409,   391,   392,   394,   402,  1432,
-    -409,   692,  -409,  -409,  -409,  -409,  -409,  -409,  -409,  -409,
-     404,    16,   692,   146,   406,  -409,   340,  -409,   203,  1654,
-    1284,  1654,   133,   388,   340,  -409,  -409,   407,  1654,   409,
-     408,    21,  -409,  1802,  -409,  1825,   204,   214,   692,  1654,
-    1654,  1654,   840,   988,   218,  -409,  -409,  -409,   160,  -409,
-    -409,   374,   412,   411,  -409,  -409,  -409,  1284,  -409,  1176,
-     427,   -12,   464,  -409,  1654,  -409,   111,  1284,  -409,  -409,
-     440,  -409,  -409,  -409,  -409,  -409,   296,   428,  1654,  -409,
-     197,  -409,  -409,   215,   269,   288,   472,   436,  -409,   433,
-      16,   501,  -409,  -409,  -409,   444,   487,  -409,  -409,   507,
-    -409,    16,   266,   450,  -409,  -409,  1654,  -409,   163,   584,
-     179,  -409,   451,  1654,   449,  -409,  1802,  -409,   452,   840,
-    -409,  -409,   454,  1506,   374,  1654,   218,  1654,  1654,  -409,
-     148,   455,    16,   766,  -409,  -409,   180,  1104,  -409,  -409,
-    -409,  -409,   332,  -409,   458,  1654,   503,   840,  1654,   462,
-    -409,  1176,  -409,   430,  1176,  -409,   529,   172,   531,   533,
-     172,    12,   475,  1396,  -409,   470,   766,   474,   766,  -409,
-    -409,   482,  -409,  1176,   840,  -409,  -409,   294,  1580,  -409,
-    -409,   479,  -409,  -409,   878,    75,  -409,   134,   134,   134,
-     134,   134,   134,   134,   134,   134,   134,   134,   134,   134,
-     134,  -409,  -409,  -409,  -409,  -409,  -409,   486,   485,   840,
-    -409,  -409,  -409,   483,   134,   287,   287,   338,   688,   762,
-    1502,  1280,  1280,   338,   308,   308,  -409,  -409,  -409,  -409,
-    -409,  -409,  -409,   840,  -409
+    -404,  -404,  1654,   252,   252,  1062,  -404,   252,  1284,  1284,
+      81,  1654,   346,  -404,  -404,  -404,   378,    41,  -404,   355,
+      31,  -404,  -404,  1176,  -404,   363,  -404,  -404,  -404,  1136,
+     367,  1654,   616,   371,  1654,   380,  1748,  1654,  -404,  -404,
+    1771,  -404,   374,   382,   191,   692,   192,  -404,   383,  1654,
+    1322,  1250,  1032,   254,   254,   338,  1717,   219,   688,  1428,
+     836,   836,   338,   293,   293,  -404,  -404,  -404,  1176,   310,
+    -404,   393,  1654,   112,  -404,   386,   389,   390,   332,  -404,
+    -404,   401,  -404,  -404,   166,  -404,  -404,  -404,  1176,  -404,
+    -404,  1176,  -404,  1654,   218,  1654,  -404,  -404,  -404,  -404,
+      33,   392,   407,   408,  -404,   409,   410,   394,   402,  1432,
+    -404,   692,  -404,  -404,  -404,  -404,  -404,  -404,  -404,  -404,
+     412,    41,   692,   138,   387,  -404,   310,  -404,   237,  1654,
+    1284,  1654,   113,   388,   310,  -404,  -404,   411,  1654,   427,
+     406,    29,  -404,  1802,  -404,  1825,   238,   257,   692,  1654,
+    1654,  1654,   840,   988,   175,  -404,  -404,  -404,   155,  -404,
+    -404,   401,   413,   425,  -404,  -404,  -404,  1284,  -404,  1176,
+     429,    85,   464,  -404,  1654,  -404,   115,  1284,  -404,  -404,
+     460,  -404,  -404,  -404,  -404,  -404,   296,   439,  1654,  -404,
+     252,  -404,  -404,   259,   269,   279,   486,   444,  -404,   450,
+      41,   507,  -404,  -404,  -404,   447,   490,  -404,  -404,   510,
+    -404,    41,   266,   453,  -404,  -404,  1654,  -404,   153,   584,
+     179,  -404,   454,  1654,   455,  -404,  1802,  -404,   452,   840,
+    -404,  -404,   461,  1506,   401,  1654,   175,  1654,  1654,  -404,
+     147,   458,    41,   766,  -404,  -404,   180,  1104,  -404,  -404,
+    -404,  -404,   337,  -404,   459,  1654,   513,   840,  1654,   468,
+    -404,  1176,  -404,   430,  1176,  -404,   534,   150,   535,   543,
+     150,     3,   491,  1396,  -404,   484,   766,   482,   766,  -404,
+    -404,   485,  -404,  1176,   840,  -404,  -404,   280,  1580,  -404,
+    -404,   483,  -404,  -404,   878,    18,  -404,   158,   158,   158,
+     158,   158,   158,   158,   158,   158,   158,   158,   158,   158,
+     158,  -404,  -404,  -404,  -404,  -404,  -404,   488,   506,   840,
+    -404,  -404,  -404,   487,   158,   260,   260,   357,   612,   762,
+    1502,  1280,  1280,   357,   302,   302,  -404,  -404,  -404,  -404,
+    -404,  -404,  -404,   840,  -404
 };
 
 /* YYDEFACT[STATE-NUM] -- Default reduction number in state STATE-NUM.
@@ -829,90 +827,88 @@ static const yytype_int16 yypact[] =
    means the default is an error.  */
 static const yytype_int16 yydefact[] =
 {
-       4,     0,   172,     1,   172,     5,     7,    10,   162,   186,
-     175,     9,    11,   173,     6,     3,   179,   187,     0,     0,
-     216,   180,     0,     0,   199,   171,   174,     0,   176,     0,
-     160,   163,   188,   189,   218,     8,   186,   242,     0,   244,
-       0,   181,   182,     0,   177,   181,   182,   186,     0,     0,
-       0,   217,     0,   243,     0,   198,   161,     0,   165,     0,
-       0,   247,   248,   220,    94,    95,     0,     0,     0,     0,
-       0,     0,     0,     0,   221,     0,   134,   240,     0,   136,
-       0,    96,     0,     0,     0,     0,     0,   219,     0,    86,
+       9,     0,   169,     1,   169,    10,    12,    15,   159,   183,
+     172,    14,    16,   170,    11,     8,   176,   184,     0,     0,
+     213,   177,     0,     0,   196,   168,   171,     0,   173,     0,
+     157,   160,   185,   186,   215,    13,   183,   239,     0,   241,
+       0,   178,   179,     0,   174,   178,   179,   183,     0,     0,
+       0,   214,     0,   240,     0,   195,   158,     0,   162,     0,
+       0,   244,   245,   217,    94,    95,     0,     0,     0,     0,
+       0,     0,     0,     0,   218,     0,     5,   237,     0,     5,
+       0,    96,     0,     0,     0,     0,     0,   216,     0,    86,
       93,    87,    88,    99,    89,   100,     0,     0,     0,     0,
-       0,     0,     0,    97,   241,    90,    91,   179,   218,   245,
-     246,   164,   186,   167,     0,     0,   122,     0,     0,     0,
-      79,    92,    80,    81,   195,   224,   226,   229,     0,     0,
-     231,   234,     0,     0,    55,   222,     0,     0,     0,     0,
-     122,     0,     0,    44,   138,    83,    82,   180,     0,     0,
-     186,   101,     0,     0,     0,     0,     0,     0,     0,     0,
+       0,     0,     0,    97,   238,    90,    91,   176,   215,   242,
+     243,   161,   183,   164,     0,     0,   121,     0,     0,     0,
+      79,    92,    80,    81,   192,   221,   223,   226,     0,     0,
+     228,   231,     0,     0,    55,   219,     0,     0,     0,     0,
+     121,     0,     0,     4,   135,    83,    82,   177,     0,     0,
+     183,     6,     0,     0,     0,     0,     0,     0,     0,     0,
        0,     0,     0,     0,     0,     0,     0,     0,     0,     0,
       84,    85,     0,     0,     0,     0,    78,     0,     0,     0,
-     179,     0,     0,    57,   191,   190,   183,   186,   207,     0,
-     201,   203,   166,    59,   196,     0,   193,   192,   225,     0,
-       0,     0,     0,     0,     0,     0,     0,     0,   238,   135,
-       0,   137,     0,     0,     0,     0,     0,    98,     0,     0,
+     176,     0,     0,    57,   188,   187,   180,   183,   204,     0,
+     198,   200,   163,    59,   193,     0,   190,   189,   222,     0,
+       0,     0,     0,     0,     0,     0,     0,     0,   235,   133,
+       0,   134,     0,     0,     0,     0,     0,    98,     0,     0,
       63,    62,    61,    71,    72,    69,     0,    64,    65,    66,
-      67,    68,    70,    73,    74,    75,    76,    77,    58,   103,
-     104,     0,     0,     0,   197,     0,     0,     0,     0,   117,
-     184,   205,    13,   202,   179,   127,   227,   121,   223,   232,
-     120,    56,   119,     0,     0,     0,   169,   169,   124,   139,
-       0,     0,     0,     0,    37,     0,     0,     0,     0,     0,
-      27,     0,    25,    19,    20,    21,    22,    23,    24,    26,
-       0,   186,     0,     0,     0,    50,     0,   185,     0,     0,
-       0,     0,     0,     0,   105,   123,   128,     0,     0,     0,
-     208,     0,   204,   236,   239,     0,     0,     0,     0,     0,
-       0,     0,     0,     0,   179,    28,    29,    30,     0,    47,
-      45,     0,     0,   210,    48,    18,    53,     0,   102,    60,
-       0,     0,     0,   106,     0,   111,     0,     0,   116,   118,
-       0,   206,    17,    16,    14,    15,     0,     0,     0,   125,
-       0,   126,    49,     0,     0,     0,     0,   152,   153,     0,
-     186,     0,   154,   155,   157,   158,     0,   156,    31,   212,
-      51,   186,   179,     0,   130,   113,     0,   112,     0,    55,
-       0,   107,     0,     0,   236,   132,   236,   170,     0,     0,
-     140,    35,     0,     0,     0,     0,   179,     0,     0,   211,
-       0,     0,   186,     0,    52,   131,     0,    55,   108,   115,
-     110,   129,     0,   237,     0,     0,    33,     0,     0,     0,
-     214,   215,   159,     0,   213,   264,     0,     0,     0,     0,
-       0,     0,   150,   149,   148,     0,     0,     0,     0,   109,
-     114,     0,   133,   168,     0,    32,    36,     0,     0,    41,
-     266,     0,   265,   267,     0,     0,   144,     0,     0,     0,
+      67,    68,    70,    73,    74,    75,    76,    77,    58,   102,
+     103,     0,     0,     0,   194,     0,     0,     0,     0,   116,
+     181,   202,    18,   199,   176,   126,   224,   120,   220,   229,
+     119,    56,   118,     0,     0,     0,   166,   166,   123,   136,
+       0,     0,     0,     0,     2,     0,     0,     0,     0,     0,
+      32,     0,    30,    24,    25,    26,    27,    28,    29,    31,
+       0,   183,     0,     0,     0,    50,     0,   182,     0,     0,
+       0,     0,     0,     0,   104,   122,   127,     0,     0,     0,
+     205,     0,   201,   233,   236,     0,     0,     0,     0,     0,
+       0,     0,     0,     0,   176,    33,    34,    35,     0,    47,
+      45,     0,     0,   207,    48,    23,    53,     0,   101,    60,
+       0,     0,     0,   105,     0,   110,     0,     0,   115,   117,
+       0,   203,    22,    21,    19,    20,     0,     0,     0,   124,
+       0,   125,    49,     0,     0,     0,     0,   149,   150,     0,
+     183,     0,   151,   152,   154,   155,     0,   153,    36,   209,
+      51,   183,   176,     0,   129,   112,     0,   111,     0,    55,
+       0,   106,     0,     0,   233,   131,   233,   167,     0,     0,
+     137,     2,     0,     0,     0,     0,   176,     0,     0,   208,
+       0,     0,   183,     0,    52,   130,     0,    55,   107,   114,
+     109,   128,     0,   234,     0,     0,    38,     0,     0,     0,
+     211,   212,   156,     0,   210,   261,     0,     0,     0,     0,
+       0,     0,   147,   146,   145,     0,     0,     0,     0,   108,
+     113,     0,   132,   165,     0,    37,    40,     0,     0,     3,
+     263,     0,   262,   264,     0,     0,   141,     0,     0,     0,
        0,     0,     0,     0,     0,     0,     0,     0,     0,     0,
-       0,    54,   142,    43,   141,   209,    34,     0,     0,     0,
-     147,   263,   146,     0,     0,   256,   257,   254,   249,   250,
-     251,   252,   253,   255,   258,   259,   260,   261,   262,    38,
-      39,    42,   145,     0,    40
+       0,    54,   139,    44,   138,   206,    39,     0,     0,     0,
+     144,   260,   143,     0,     0,   253,   254,   251,   246,   247,
+     248,   249,   250,   252,   255,   256,   257,   258,   259,    41,
+       2,    43,   142,     0,    42
 };
 
 /* YYPGOTO[NTERM-NUM].  */
 static const yytype_int16 yypgoto[] =
 {
-    -409,  -409,  -409,  -409,  -409,  -409,  -409,  -409,  -409,  -266,
-    -409,  -409,  -409,  -409,  -409,  -409,  -409,  -409,  -409,  -409,
-    -409,  -409,   -72,  -409,  -139,  -409,  -409,  -409,  -409,   -71,
-     -44,   -61,   -59,  -409,   -45,  -409,  -409,  -409,  -409,  -409,
-    -409,  -409,  -409,  -409,   -88,   177,  -408,  -369,  -409,   151,
-    -409,  -409,  -409,  -409,  -409,   465,  -409,  -409,   295,  -409,
-     557,  -409,    -5,  -409,  -409,  -303,  -409,    14,    26,  -248,
-     505,  -409,  -409,  -409,   414,  -409,   342,  -409,  -219,  -409,
-     263,  -409,   559,  -409,  -409,  -409,   395,  -181,   424,  -104,
-    -409,  -409,   -18,   467,   421,  -409,   -22,   -21,  -409,  -409,
-      96
+    -404,  -383,  -404,  -404,   480,  -404,  -404,  -404,  -404,  -404,
+    -404,  -404,  -404,  -404,  -266,  -404,  -404,  -404,  -404,  -404,
+    -404,  -404,  -404,   -72,  -250,  -404,  -404,  -404,  -404,   -71,
+     -44,   -61,   -59,   -45,  -404,  -404,  -404,  -404,  -404,  -404,
+    -404,  -102,   196,  -403,  -377,  -404,   188,  -404,  -404,  -404,
+    -404,  -404,   449,  -404,  -404,   319,  -404,   591,  -404,    -5,
+    -404,  -404,  -264,  -404,    14,    26,  -248,   523,  -404,  -404,
+    -404,   417,  -404,   351,  -404,  -328,  -404,   283,  -404,   571,
+    -404,  -404,  -404,   421,  -179,   428,  -104,  -404,  -404,   -23,
+     472,   426,  -404,   -22,   -21,  -404,  -404,    96
 };
 
 /* YYDEFGOTO[NTERM-NUM].  */
 static const yytype_int16 yydefgoto[] =
 {
-       0,     1,     2,    15,     5,     6,    49,   311,   354,   281,
-     282,   283,   455,   284,   427,   285,   322,   286,   513,   287,
-     489,   288,   289,   215,   290,   291,   292,   412,   382,   293,
-     134,    88,    89,   219,   178,    90,    91,    92,    93,   137,
-      94,   139,    95,   294,   447,   448,   441,   368,   369,   375,
-     376,     7,     8,    16,    47,    57,    58,   397,   316,     9,
-      10,    25,   186,    27,    28,   187,    96,   331,    97,   188,
-      98,    99,    11,    12,   189,   190,   191,   351,   332,   333,
-     377,   372,    19,    20,   100,   101,   130,   126,   127,   128,
-     131,   132,   357,   209,   102,   103,   104,   442,   105,   106,
-     443
+       0,   322,   489,   215,   137,   219,     1,     2,    15,     5,
+       6,    49,   311,   354,   281,   282,   283,   455,   284,   285,
+     286,   287,   288,   289,   290,   291,   292,   412,   382,   293,
+     134,    88,    89,   178,    90,    91,    92,    93,    94,    95,
+     294,   447,   448,   441,   368,   369,   375,   376,     7,     8,
+      16,    47,    57,    58,   397,   316,     9,    10,    25,   186,
+      27,    28,   187,    96,   331,    97,   188,    98,    99,    11,
+      12,   189,   190,   191,   351,   332,   333,   377,   372,    19,
+      20,   100,   101,   130,   126,   127,   128,   131,   132,   357,
+     209,   102,   103,   104,   442,   105,   106,   443
 };
 
 /* YYTABLE[YYPACT[STATE-NUM]] -- What to do in state STATE-NUM.  If
@@ -921,81 +917,81 @@ static const yytype_int16 yydefgoto[] =
 static const yytype_int16 yytable[] =
 {
       39,    40,   133,   310,    87,    26,   120,   122,   121,   121,
-     144,    31,    48,   195,   149,    21,    39,    52,   256,   117,
-     370,   370,   352,    18,    21,   123,   114,   125,   129,   461,
-      54,    37,    39,   110,   429,   141,    55,   213,   465,   145,
-     146,   183,     3,   121,    34,    32,    33,    22,   149,    43,
-      50,    -2,   176,   303,   179,  -179,   366,   493,     4,    23,
-     253,    59,   204,     4,    54,   208,   385,   208,    29,   -12,
-     193,   214,   109,   125,   245,   246,   108,   216,    37,   435,
-     150,    17,   318,   379,    24,   113,    14,   466,   196,   488,
-     353,    30,   206,   143,   210,   436,   124,   125,    38,   173,
-     174,   204,    53,   370,   243,   304,    36,   254,   220,   221,
+     144,    31,    37,   195,   149,    48,    39,    52,   427,   117,
+     256,    37,   435,    18,  -185,   123,   429,   125,   129,   465,
+     352,   329,    39,   110,   461,   141,     3,   213,   436,   145,
+     146,   183,   334,   121,    34,    54,   114,     4,   149,    43,
+      50,    55,   176,   409,   179,   116,   366,    14,   253,   370,
+     370,    59,   493,    21,   142,   208,   143,   208,   362,  -186,
+     193,   214,   -17,   125,   245,   246,   108,   216,   466,    38,
+     150,   488,   438,   379,   445,   113,   439,    21,   440,   184,
+     185,    35,   206,   492,   210,    22,   124,   125,   353,    21,
+    -191,   143,   318,  -176,   243,   254,    17,    23,   220,   221,
      222,   223,   224,   225,   226,   227,   228,   229,   230,   231,
-     232,   233,   234,   235,   236,   237,    59,   256,   238,    21,
-      35,   184,   185,   426,   125,   125,   264,   125,   435,   438,
-     175,   194,   329,   439,   197,   440,  -188,   446,   298,    44,
-     492,    37,   435,   334,   436,   125,   430,   258,   129,   342,
-     261,   456,   409,  -178,   218,   -92,   -92,   -92,   436,   217,
-     107,   302,   204,    29,   437,    37,   435,   116,  -189,   362,
-     446,    21,   446,   184,   185,   204,   115,  -188,   486,   391,
-     173,   174,   436,   445,   300,   142,   340,   143,   438,   239,
-     240,   251,   439,   244,   494,    32,    33,   204,   328,  -194,
-     295,   343,   438,    41,    42,   335,   439,  -220,   440,   313,
-     204,   315,  -189,   511,    21,    29,   373,   374,    56,   378,
-     341,   175,   346,   383,   204,   348,   438,   204,   111,   355,
-     439,   418,   440,   392,    45,    46,  -200,   514,   363,   364,
+     232,   233,   234,   235,   236,   237,    59,   513,   238,   256,
+      36,    29,    24,   426,   125,   125,   264,   125,   303,   342,
+      44,   194,   370,    29,   197,   115,   217,   446,   298,   204,
+      37,   435,  -197,    37,   435,   125,   430,   258,   129,   204,
+     261,   456,   435,   385,   218,  -175,    30,   436,   173,   174,
+     436,   302,    21,   437,   184,   185,  -217,    54,   436,    53,
+     446,    21,   446,   373,   374,   109,   204,   204,   486,   204,
+     304,   343,  -185,   391,   300,    -7,   340,    32,    33,   239,
+     240,   251,     4,   244,   170,   171,   172,   335,   328,   175,
+     295,   438,   204,  -186,   438,   439,    29,   440,   439,   313,
+     440,   315,   438,   511,   378,    29,   439,   204,   494,   204,
+     341,   418,   346,   383,    56,   348,   155,   156,   157,   355,
+     196,   181,   182,   392,   -92,   -92,   -92,   514,   363,   364,
      365,   337,   367,   204,   204,   339,   125,   420,   449,   347,
-     269,   155,   156,   204,   125,   112,   296,   314,    29,   204,
-     204,   388,    21,   390,   338,   359,   295,   204,   360,   266,
-     267,   155,   156,   157,   115,   361,   399,   295,   360,   204,
-     410,   411,   207,   125,   143,   394,   114,   121,   389,    37,
-     181,   182,    63,   125,    64,    65,    66,   165,   166,   167,
-     168,   169,   118,   295,   396,   416,    29,   165,   166,   167,
-     168,   169,   422,   161,   162,   163,   164,   165,   166,   167,
-     168,   169,   367,   204,   205,    70,    71,    72,    73,    74,
-     400,    76,   417,   204,   170,   171,   172,    80,    81,    82,
-     476,   477,   478,   479,   480,   467,   468,   457,   482,   401,
-     484,   431,   204,   433,   434,   487,   119,   136,   204,   167,
-     168,   169,    86,   478,   479,   480,   423,   414,   424,   308,
-     309,   453,   184,   185,   404,   138,   398,   367,    39,    60,
-     140,    37,    61,    62,    63,   151,    64,    65,    66,    67,
-      68,   476,   477,   478,   479,   480,   204,   451,    69,   177,
-     116,   180,    48,   199,   203,    39,   200,   212,    39,    52,
-     202,   249,    77,   252,   255,   257,   260,    70,    71,    72,
-      73,    74,    75,    76,   262,    77,    78,    79,   301,    80,
-      81,    82,   268,    39,   152,   153,   154,   155,   156,   157,
-     344,   297,    83,   305,   306,   307,    84,   319,    85,   320,
-     321,   323,   324,   325,    86,    60,   345,    37,    61,    62,
-      63,   326,    64,    65,    66,    67,    68,   330,   336,   143,
-     349,   380,   393,   350,    69,   381,   158,   159,   160,   161,
-     162,   163,   164,   165,   166,   167,   168,   169,   384,   395,
-     402,   459,   403,    70,    71,    72,    73,    74,    75,    76,
-     204,    77,    78,    79,   405,    80,    81,    82,   406,   407,
-     408,   415,   421,   356,   428,   454,   386,   425,    83,   452,
-     444,   458,    84,   460,    85,   462,   464,   463,    54,   481,
-      86,    60,   387,    37,    61,    62,    63,   483,    64,    65,
-      66,    67,    68,   485,   490,   509,   510,   432,   512,   413,
-      69,    13,   317,   495,   496,   497,   498,   499,   500,   501,
-     502,   503,   504,   505,   506,   507,   508,   192,   135,    70,
-      71,    72,    73,    74,    75,    76,   371,    77,    78,    79,
-     464,    80,    81,    82,   247,    51,   312,   259,   152,   153,
-     154,   155,   156,   157,    83,   248,   211,   250,    84,     0,
-      85,     0,     0,     0,     0,     0,    86,    60,  -233,    37,
-      61,    62,    63,     0,    64,    65,    66,    67,    68,   155,
-     156,   157,     0,     0,     0,     0,    69,     0,     0,     0,
+      32,    33,   269,   296,   125,   204,   204,   107,   111,   173,
+     174,   388,    21,   390,   204,   205,   295,   160,   161,   162,
+     163,   164,   165,   166,   167,   168,   169,   295,   112,   314,
+     410,   411,   204,   125,   207,   394,   143,   121,   389,    37,
+      41,    42,    63,   125,    64,    65,    66,   114,   338,   359,
+     175,   204,   360,   295,   396,   416,    29,   165,   166,   167,
+     168,   169,   422,   476,   477,   478,   479,   480,   361,   115,
+     399,   360,   367,   204,   118,    70,    71,    72,    73,    74,
+     400,    76,   417,   204,   482,   136,   484,    80,    81,    82,
+     401,   487,   138,   204,   204,   155,   156,   457,   167,   168,
+     169,   431,   177,   433,   434,    48,   119,   478,   479,   480,
+     140,   423,    86,   424,   467,   468,   151,   414,    45,    46,
+     116,   453,   266,   267,   404,   180,   398,   367,    39,    60,
+     199,    37,    61,    62,    63,   200,    64,    65,    66,    67,
+      68,   165,   166,   167,   168,   169,   308,   309,    69,   184,
+     185,   204,   451,   202,   203,    39,   212,   249,    39,    52,
+     476,   477,   478,   479,   480,    77,   252,    70,    71,    72,
+      73,    74,    75,    76,   255,    77,    78,    79,   257,    80,
+      81,    82,   260,    39,   152,   153,   154,   155,   156,   157,
+     344,   262,    83,   268,   297,   301,    84,   305,    85,   336,
+     306,   307,   319,   325,    86,    60,   345,    37,    61,    62,
+      63,   326,    64,    65,    66,    67,    68,   320,   321,   323,
+     324,   350,   380,   143,    69,   330,   158,   159,   160,   161,
+     162,   163,   164,   165,   166,   167,   168,   169,   349,   381,
+     384,   459,   393,    70,    71,    72,    73,    74,    75,    76,
+     395,    77,    78,    79,   402,    80,    81,    82,   204,   403,
+     405,   406,   407,   408,   415,   421,   386,   425,    83,   356,
+     452,   428,    84,   444,    85,   454,   464,   458,   460,   462,
+      86,    60,   387,    37,    61,    62,    63,   463,    64,    65,
+      66,    67,    68,   481,    54,   483,   485,   509,   490,   139,
+      69,   192,   512,   495,   496,   497,   498,   499,   500,   501,
+     502,   503,   504,   505,   506,   507,   508,   510,   413,    70,
+      71,    72,    73,    74,    75,    76,   317,    77,    78,    79,
+     464,    80,    81,    82,   432,    13,   135,   247,   152,   153,
+     154,   155,   156,   157,    83,   312,   371,    51,    84,   248,
+      85,   211,   250,     0,     0,     0,    86,    60,  -230,    37,
+      61,    62,    63,   259,    64,    65,    66,    67,    68,   467,
+     468,   469,     0,     0,     0,     0,    69,     0,     0,     0,
      158,   159,   160,   161,   162,   163,   164,   165,   166,   167,
      168,   169,     0,     0,     0,    70,    71,    72,    73,    74,
       75,    76,   419,    77,    78,    79,     0,    80,    81,    82,
-     160,   161,   162,   163,   164,   165,   166,   167,   168,   169,
+     471,   472,   473,   474,   475,   476,   477,   478,   479,   480,
       83,     0,     0,     0,    84,     0,    85,     0,     0,     0,
-       0,     0,    86,   270,  -235,    37,    61,    62,   147,     0,
-      64,    65,    66,    67,    68,   467,   468,   469,     0,     0,
+       0,     0,    86,   270,  -232,    37,    61,    62,   147,     0,
+      64,    65,    66,    67,    68,   155,   156,   157,     0,     0,
        0,     0,    69,   271,     0,   272,     0,     0,     0,     0,
      273,   274,   275,   276,     0,   277,   278,   279,     0,     0,
-       0,    70,    71,    72,    73,    74,    75,    76,  -179,    77,
-      78,    79,    29,    80,    81,    82,   471,   472,   473,   474,
-     475,   476,   477,   478,   479,   480,    83,     0,     0,     0,
+       0,    70,    71,    72,    73,    74,    75,    76,  -176,    77,
+      78,    79,    29,    80,    81,    82,     0,   161,   162,   163,
+     164,   165,   166,   167,   168,   169,    83,     0,     0,     0,
       84,   280,    85,     0,   143,   -46,     0,    60,    86,    37,
       61,    62,    63,     0,    64,    65,    66,    67,    68,   467,
      468,   469,     0,     0,     0,     0,    69,   271,     0,   272,
@@ -1003,7 +999,7 @@ static const yytype_int16 yytable[] =
      278,   279,     0,     0,     0,    70,    71,    72,    73,    74,
       75,    76,     0,    77,    78,    79,     0,    80,    81,    82,
        0,   472,   473,   474,   475,   476,   477,   478,   479,   480,
-      83,     0,     0,     0,    84,   280,    85,     0,   143,  -143,
+      83,     0,     0,     0,    84,   280,    85,     0,   143,  -140,
        0,    60,    86,    37,    61,    62,    63,     0,    64,    65,
       66,    67,    68,   155,   156,   157,     0,     0,     0,     0,
       69,   271,     0,   272,     0,     0,     0,     0,   273,   274,
@@ -1016,16 +1012,16 @@ static const yytype_int16 yytable[] =
        0,     0,     0,     0,    69,   470,   471,   472,   473,   474,
      475,   476,   477,   478,   479,   480,     0,     0,     0,   491,
        0,     0,     0,    70,    71,    72,    73,    74,    75,    76,
-    -179,    77,    78,    79,    29,    80,    81,    82,   152,   153,
+    -176,    77,    78,    79,    29,    80,    81,    82,   152,   153,
      154,   155,   156,   157,     0,     0,     0,     0,    83,   148,
        0,   198,    84,     0,    85,     0,     0,     0,     0,    60,
       86,    37,    61,    62,   147,     0,    64,    65,    66,    67,
       68,     0,     0,     0,     0,     0,     0,     0,    69,     0,
      158,   159,   160,   161,   162,   163,   164,   165,   166,   167,
      168,   169,     0,     0,     0,     0,     0,    70,    71,    72,
-      73,    74,    75,    76,  -179,    77,    78,    79,    29,    80,
+      73,    74,    75,    76,  -176,    77,    78,    79,    29,    80,
       81,    82,     0,     0,     0,     0,   152,   153,     0,   155,
-     156,   157,    83,     0,     0,     0,    84,  -151,    85,     0,
+     156,   157,    83,     0,     0,     0,    84,  -148,    85,     0,
        0,     0,     0,    60,    86,    37,    61,    62,    63,     0,
       64,    65,    66,    67,    68,     0,     0,     0,     0,     0,
        0,     0,    69,     0,     0,     0,     0,     0,   241,   159,
@@ -1040,7 +1036,7 @@ static const yytype_int16 yytable[] =
      168,   169,     0,     0,     0,    70,    71,    72,    73,    74,
       75,    76,   450,    77,    78,    79,     0,    80,    81,    82,
      152,   153,   154,   155,   156,   157,     0,     0,     0,     0,
-      83,     0,     0,     0,    84,     0,    85,  -230,     0,  -230,
+      83,     0,     0,     0,    84,     0,    85,  -227,     0,  -227,
        0,    60,    86,    37,    61,    62,    63,     0,    64,    65,
       66,    67,    68,     0,     0,     0,     0,     0,     0,     0,
       69,     0,   158,   159,   160,   161,   162,   163,   164,   165,
@@ -1048,14 +1044,14 @@ static const yytype_int16 yytable[] =
       71,    72,    73,    74,    75,    76,     0,    77,    78,    79,
        0,    80,    81,    82,   152,     0,     0,   155,   156,   157,
        0,     0,     0,     0,    83,     0,     0,     0,    84,     0,
-      85,     0,     0,  -228,     0,    60,    86,    37,    61,    62,
+      85,     0,     0,  -225,     0,    60,    86,    37,    61,    62,
       63,     0,    64,    65,    66,    67,    68,   467,   468,   469,
        0,     0,     0,     0,    69,     0,     0,   159,   160,   161,
      162,   163,   164,   165,   166,   167,   168,   169,     0,     0,
        0,     0,     0,    70,    71,    72,    73,    74,    75,    76,
        0,    77,    78,    79,     0,    80,    81,    82,     0,   155,
      156,   157,   475,   476,   477,   478,   479,   480,    83,     0,
-       0,     0,    84,     0,    85,  -228,     0,     0,     0,    60,
+       0,     0,    84,     0,    85,  -225,     0,     0,     0,    60,
       86,    37,    61,    62,    63,     0,    64,    65,    66,    67,
       68,     0,     0,     0,     0,     0,     0,     0,    69,   159,
      160,   161,   162,   163,   164,   165,   166,   167,   168,   169,
@@ -1077,7 +1073,7 @@ static const yytype_int16 yytable[] =
        0,     0,     0,     0,     0,    70,    71,    72,    73,    74,
       75,    76,     0,    77,    78,    79,     0,    80,    81,    82,
        0,     0,   473,   474,   475,   476,   477,   478,   479,   480,
-      83,     0,     0,     0,    84,  -151,    85,     0,     0,     0,
+      83,     0,     0,     0,    84,  -148,    85,     0,     0,     0,
        0,    60,    86,    37,    61,    62,    63,     0,    64,    65,
       66,    67,    68,     0,     0,     0,     0,     0,     0,     0,
       69,     0,     0,     0,     0,     0,     0,     0,     0,     0,
@@ -1085,7 +1081,7 @@ static const yytype_int16 yytable[] =
       71,    72,    73,    74,    75,    76,     0,    77,    78,    79,
        0,    80,    81,    82,     0,     0,     0,     0,     0,     0,
        0,     0,     0,     0,    83,     0,     0,     0,    84,     0,
-      85,  -151,     0,     0,     0,    60,    86,    37,    61,    62,
+      85,  -148,     0,     0,     0,    60,    86,    37,    61,    62,
       63,     0,    64,    65,    66,    67,    68,     0,     0,     0,
        0,     0,     0,     0,    69,     0,     0,     0,     0,     0,
        0,     0,     0,     0,     0,     0,     0,     0,     0,     0,
@@ -1115,68 +1111,68 @@ static const yytype_int16 yytable[] =
 static const yytype_int16 yycheck[] =
 {
       22,    22,    73,   251,    48,    10,    67,    68,    67,    68,
-      82,    16,    13,   117,    85,     6,    38,    38,   199,    64,
-     323,   324,     1,     9,     6,    69,    13,    71,    72,   437,
-      63,     3,    54,    54,   403,    80,    69,   141,    26,    83,
-      84,   102,     0,   102,    18,     8,     9,    38,   119,    23,
-      36,     0,    96,    26,    99,    46,   322,   465,     7,    50,
-      27,    47,    74,     7,    63,   137,    78,   139,    50,    70,
-     114,   142,    71,   117,   178,   179,    50,   148,     3,     4,
-      85,    65,    69,   331,    75,    59,    69,    75,    51,   458,
-      69,    73,   136,    72,   138,    20,    70,   141,    70,    36,
-      37,    74,     3,   406,   175,    78,    74,    74,   152,   153,
+      82,    16,     3,   117,    85,    13,    38,    38,   401,    64,
+     199,     3,     4,     9,    39,    69,   403,    71,    72,    26,
+       1,   281,    54,    54,   437,    80,     0,   141,    20,    83,
+      84,   102,   292,   102,    18,    63,    13,     7,   119,    23,
+      36,    69,    96,   381,    99,    70,   322,    69,    27,   323,
+     324,    47,   465,     6,    70,   137,    72,   139,   318,    39,
+     114,   142,    70,   117,   178,   179,    50,   148,    75,    70,
+      85,   458,    64,   331,   412,    59,    68,     6,    70,     8,
+       9,    69,   136,    75,   138,    38,    70,   141,    69,     6,
+      70,    72,    69,    46,   175,    74,    65,    50,   152,   153,
      154,   155,   156,   157,   158,   159,   160,   161,   162,   163,
-     164,   165,   166,   167,   168,   169,   112,   308,   172,     6,
-      69,     8,     9,   399,   178,   179,   207,   181,     4,    64,
-      77,   115,   281,    68,   118,    70,    39,   413,   219,    46,
-      75,     3,     4,   292,    20,   199,   404,   201,   202,    26,
-     204,   427,   381,    46,   150,    11,    12,    13,    20,    71,
-      70,   242,    74,    50,    26,     3,     4,    70,    39,   318,
-     446,     6,   448,     8,     9,    74,    39,    72,   454,    78,
-      36,    37,    20,   412,   239,    70,   300,    72,    64,   173,
-     174,   187,    68,   177,    70,     8,     9,    74,   279,    70,
-     215,    78,    64,     8,     9,    69,    68,    70,    70,   263,
-      74,   265,    72,   489,     6,    50,     8,     9,    72,    69,
-     301,    77,   303,   337,    74,   307,    64,    74,    69,   311,
-      68,    78,    70,   347,     8,     9,    71,   513,   319,   320,
+     164,   165,   166,   167,   168,   169,   112,   510,   172,   308,
+      74,    50,    75,   399,   178,   179,   207,   181,    26,    26,
+      46,   115,   406,    50,   118,    39,    71,   413,   219,    74,
+       3,     4,    71,     3,     4,   199,   404,   201,   202,    74,
+     204,   427,     4,    78,   150,    46,    73,    20,    36,    37,
+      20,   242,     6,    26,     8,     9,    70,    63,    20,     3,
+     446,     6,   448,     8,     9,    71,    74,    74,   454,    74,
+      78,    78,    72,    78,   239,     0,   300,     8,     9,   173,
+     174,   187,     7,   177,    11,    12,    13,    69,   279,    77,
+     215,    64,    74,    72,    64,    68,    50,    70,    68,   263,
+      70,   265,    64,   489,    69,    50,    68,    74,    70,    74,
+     301,    78,   303,   337,    72,   307,    17,    18,    19,   311,
+      51,    74,    75,   347,    11,    12,    13,   513,   319,   320,
      321,   296,   323,    74,    74,   299,   300,    78,    78,   304,
-      71,    17,    18,    74,   308,    74,    71,    71,    50,    74,
-      74,   342,     6,   344,    71,    71,   281,    74,    74,     8,
-       9,    17,    18,    19,    39,    71,    71,   292,    74,    74,
-      24,    25,    70,   337,    72,   356,    13,   356,   342,     3,
-      74,    75,     6,   347,     8,     9,    10,    63,    64,    65,
-      66,    67,    39,   318,   358,   386,    50,    63,    64,    65,
-      66,    67,   393,    59,    60,    61,    62,    63,    64,    65,
-      66,    67,   403,    74,    75,    39,    40,    41,    42,    43,
-      71,    45,   386,    74,    11,    12,    13,    51,    52,    53,
-      63,    64,    65,    66,    67,    17,    18,   428,   446,    71,
-     448,   405,    74,   407,   408,    71,    70,    70,    74,    65,
-      66,    67,    76,    65,    66,    67,   394,   382,   396,    74,
-      75,   425,     8,     9,   370,    70,   360,   458,   410,     1,
-      70,     3,     4,     5,     6,    70,     8,     9,    10,    11,
-      12,    63,    64,    65,    66,    67,    74,    75,    20,    39,
-      70,    70,    13,    74,    78,   437,    73,    50,   440,   440,
-      74,    71,    47,    71,    71,    71,    71,    39,    40,    41,
-      42,    43,    44,    45,    71,    47,    48,    49,    62,    51,
+       8,     9,    71,    71,   308,    74,    74,    70,    69,    36,
+      37,   342,     6,   344,    74,    75,   281,    58,    59,    60,
+      61,    62,    63,    64,    65,    66,    67,   292,    74,    71,
+      24,    25,    74,   337,    70,   356,    72,   356,   342,     3,
+       8,     9,     6,   347,     8,     9,    10,    13,    71,    71,
+      77,    74,    74,   318,   358,   386,    50,    63,    64,    65,
+      66,    67,   393,    63,    64,    65,    66,    67,    71,    39,
+      71,    74,   403,    74,    39,    39,    40,    41,    42,    43,
+      71,    45,   386,    74,   446,    70,   448,    51,    52,    53,
+      71,    71,    70,    74,    74,    17,    18,   428,    65,    66,
+      67,   405,    39,   407,   408,    13,    70,    65,    66,    67,
+      70,   394,    76,   396,    17,    18,    70,   382,     8,     9,
+      70,   425,     8,     9,   370,    70,   360,   458,   410,     1,
+      74,     3,     4,     5,     6,    73,     8,     9,    10,    11,
+      12,    63,    64,    65,    66,    67,    74,    75,    20,     8,
+       9,    74,    75,    74,    78,   437,    50,    71,   440,   440,
+      63,    64,    65,    66,    67,    47,    71,    39,    40,    41,
+      42,    43,    44,    45,    71,    47,    48,    49,    71,    51,
       52,    53,    71,   465,    14,    15,    16,    17,    18,    19,
-      62,    71,    64,    71,    71,    71,    68,    70,    70,    70,
-      70,    70,    70,    69,    76,     1,    78,     3,     4,     5,
-       6,    69,     8,     9,    10,    11,    12,    73,    72,    72,
-      71,    69,    42,    75,    20,    74,    56,    57,    58,    59,
-      60,    61,    62,    63,    64,    65,    66,    67,    71,    71,
-      28,    71,    69,    39,    40,    41,    42,    43,    44,    45,
-      74,    47,    48,    49,    13,    51,    52,    53,    74,    32,
-      13,    71,    71,    74,    70,    22,    62,    75,    64,    71,
-      75,    69,    68,     4,    70,     4,   440,     4,    63,    69,
-      76,     1,    78,     3,     4,     5,     6,    73,     8,     9,
-      10,    11,    12,    71,    75,    69,    71,   406,    75,   382,
-      20,     4,   267,   467,   468,   469,   470,   471,   472,   473,
-     474,   475,   476,   477,   478,   479,   480,   112,    73,    39,
-      40,    41,    42,    43,    44,    45,   323,    47,    48,    49,
-     494,    51,    52,    53,   180,    36,   254,   202,    14,    15,
-      16,    17,    18,    19,    64,   181,   139,   186,    68,    -1,
-      70,    -1,    -1,    -1,    -1,    -1,    76,     1,    78,     3,
-       4,     5,     6,    -1,     8,     9,    10,    11,    12,    17,
+      62,    71,    64,    71,    71,    62,    68,    71,    70,    72,
+      71,    71,    70,    69,    76,     1,    78,     3,     4,     5,
+       6,    69,     8,     9,    10,    11,    12,    70,    70,    70,
+      70,    75,    69,    72,    20,    73,    56,    57,    58,    59,
+      60,    61,    62,    63,    64,    65,    66,    67,    71,    74,
+      71,    71,    42,    39,    40,    41,    42,    43,    44,    45,
+      71,    47,    48,    49,    28,    51,    52,    53,    74,    69,
+      13,    74,    32,    13,    71,    71,    62,    75,    64,    74,
+      71,    70,    68,    75,    70,    22,   440,    69,     4,     4,
+      76,     1,    78,     3,     4,     5,     6,     4,     8,     9,
+      10,    11,    12,    69,    63,    73,    71,    69,    75,    79,
+      20,   112,    75,   467,   468,   469,   470,   471,   472,   473,
+     474,   475,   476,   477,   478,   479,   480,    71,   382,    39,
+      40,    41,    42,    43,    44,    45,   267,    47,    48,    49,
+     494,    51,    52,    53,   406,     4,    73,   180,    14,    15,
+      16,    17,    18,    19,    64,   254,   323,    36,    68,   181,
+      70,   139,   186,    -1,    -1,    -1,    76,     1,    78,     3,
+       4,     5,     6,   202,     8,     9,    10,    11,    12,    17,
       18,    19,    -1,    -1,    -1,    -1,    20,    -1,    -1,    -1,
       56,    57,    58,    59,    60,    61,    62,    63,    64,    65,
       66,    67,    -1,    -1,    -1,    39,    40,    41,    42,    43,
@@ -1188,7 +1184,7 @@ static const yytype_int16 yycheck[] =
       -1,    -1,    20,    21,    -1,    23,    -1,    -1,    -1,    -1,
       28,    29,    30,    31,    -1,    33,    34,    35,    -1,    -1,
       -1,    39,    40,    41,    42,    43,    44,    45,    46,    47,
-      48,    49,    50,    51,    52,    53,    58,    59,    60,    61,
+      48,    49,    50,    51,    52,    53,    -1,    59,    60,    61,
       62,    63,    64,    65,    66,    67,    64,    -1,    -1,    -1,
       68,    69,    70,    -1,    72,    73,    -1,     1,    76,     3,
        4,     5,     6,    -1,     8,     9,    10,    11,    12,    17,
@@ -1310,122 +1306,122 @@ static const yytype_int16 yycheck[] =
    state STATE-NUM.  */
 static const yytype_uint8 yystos[] =
 {
-       0,    80,    81,     0,     7,    83,    84,   130,   131,   138,
-     139,   151,   152,   139,    69,    82,   132,    65,   146,   161,
-     162,     6,    38,    50,    75,   140,   141,   142,   143,    50,
-      73,   141,     8,     9,   147,    69,    74,     3,    70,   175,
-     176,     8,     9,   147,    46,     8,     9,   133,    13,    85,
-     146,   161,   176,     3,    63,    69,    72,   134,   135,   146,
+       0,    85,    86,     0,     7,    88,    89,   127,   128,   135,
+     136,   148,   149,   136,    69,    87,   129,    65,   143,   158,
+     159,     6,    38,    50,    75,   137,   138,   139,   140,    50,
+      73,   138,     8,     9,   144,    69,    74,     3,    70,   172,
+     173,     8,     9,   144,    46,     8,     9,   130,    13,    90,
+     143,   158,   173,     3,    63,    69,    72,   131,   132,   143,
        1,     4,     5,     6,     8,     9,    10,    11,    12,    20,
       39,    40,    41,    42,    43,    44,    45,    47,    48,    49,
       51,    52,    53,    64,    68,    70,    76,   109,   110,   111,
-     114,   115,   116,   117,   119,   121,   145,   147,   149,   150,
-     163,   164,   173,   174,   175,   177,   178,    70,   147,    71,
-     176,    69,    74,   147,    13,    39,    70,   113,    39,    70,
-     110,   111,   110,   109,   147,   109,   166,   167,   168,   109,
-     165,   169,   170,   108,   109,   149,    70,   118,    70,   120,
-      70,   113,    70,    72,   101,   109,   109,     6,    65,   108,
-     141,    70,    14,    15,    16,    17,    18,    19,    56,    57,
+     113,   114,   115,   116,   117,   118,   142,   144,   146,   147,
+     160,   161,   170,   171,   172,   174,   175,    70,   144,    71,
+     173,    69,    74,   144,    13,    39,    70,   112,    39,    70,
+     110,   111,   110,   109,   144,   109,   163,   164,   165,   109,
+     162,   166,   167,   108,   109,   146,    70,    83,    70,    83,
+      70,   112,    70,    72,   102,   109,   109,     6,    65,   108,
+     138,    70,    14,    15,    16,    17,    18,    19,    56,    57,
       58,    59,    60,    61,    62,    63,    64,    65,    66,    67,
-      11,    12,    13,    36,    37,    77,   109,    39,   113,   113,
-      70,    74,    75,   110,     8,     9,   141,   144,   148,   153,
-     154,   155,   134,   109,   147,   168,    51,   147,    27,    74,
-      73,    75,    74,    78,    74,    75,   109,    70,   101,   172,
-     109,   172,    50,   168,   108,   102,   108,    71,   146,   112,
+      11,    12,    13,    36,    37,    77,   109,    39,   112,   112,
+      70,    74,    75,   110,     8,     9,   138,   141,   145,   150,
+     151,   152,   131,   109,   144,   165,    51,   144,    27,    74,
+      73,    75,    74,    78,    74,    75,   109,    70,   102,   169,
+     109,   169,    50,   165,   108,    82,   108,    71,   143,    84,
      109,   109,   109,   109,   109,   109,   109,   109,   109,   109,
-     109,   109,   109,   109,   109,   109,   109,   109,   109,   147,
-     147,    26,    62,   108,   147,   168,   168,   153,   167,    71,
-     173,   146,    71,    27,    74,    71,   166,    71,   109,   165,
+     109,   109,   109,   109,   109,   109,   109,   109,   109,   144,
+     144,    26,    62,   108,   144,   165,   165,   150,   164,    71,
+     170,   143,    71,    27,    74,    71,   163,    71,   109,   162,
       71,   109,    71,    74,   108,    74,     8,     9,    71,    71,
        1,    21,    23,    28,    29,    30,    31,    33,    34,    35,
-      69,    88,    89,    90,    92,    94,    96,    98,   100,   101,
-     103,   104,   105,   108,   122,   141,    71,    71,   108,    75,
-     113,    62,   108,    26,    78,    71,    71,    71,    74,    75,
-     148,    86,   155,   109,    71,   109,   137,   137,    69,    70,
-      70,    70,    95,    70,    70,    69,    69,    69,   108,   103,
-      73,   146,   157,   158,   103,    69,    72,   113,    71,   109,
-     168,   108,    26,    78,    62,    78,   108,   113,   101,    71,
-      75,   156,     1,    69,    87,   101,    74,   171,    74,    71,
-      74,    71,   103,   108,   108,   108,    88,   108,   126,   127,
-     144,   159,   160,     8,     9,   128,   129,   159,    69,   148,
-      69,    74,   107,   168,    71,    78,    62,    78,   108,   109,
-     108,    78,   168,    42,   110,    71,   109,   136,   147,    71,
-      71,    71,    28,    69,   146,    13,    74,    32,    13,   157,
-      24,    25,   106,   124,   141,    71,   108,   109,    78,    78,
-      78,    71,   108,   171,   171,    75,    88,    93,    70,   126,
-     148,   109,   128,   109,   109,     4,    20,    26,    64,    68,
-      70,   125,   176,   179,    75,   157,    88,   123,   124,    78,
-      78,    75,    71,   109,    22,    91,    88,   108,    69,    71,
-       4,   125,     4,     4,   179,    26,    75,    17,    18,    19,
+      69,    93,    94,    95,    97,    98,    99,   100,   101,   102,
+     103,   104,   105,   108,   119,   138,    71,    71,   108,    75,
+     112,    62,   108,    26,    78,    71,    71,    71,    74,    75,
+     145,    91,   152,   109,    71,   109,   134,   134,    69,    70,
+      70,    70,    80,    70,    70,    69,    69,    69,   108,   103,
+      73,   143,   154,   155,   103,    69,    72,   112,    71,   109,
+     165,   108,    26,    78,    62,    78,   108,   112,   102,    71,
+      75,   153,     1,    69,    92,   102,    74,   168,    74,    71,
+      74,    71,   103,   108,   108,   108,    93,   108,   123,   124,
+     141,   156,   157,     8,     9,   125,   126,   156,    69,   145,
+      69,    74,   107,   165,    71,    78,    62,    78,   108,   109,
+     108,    78,   165,    42,   110,    71,   109,   133,   144,    71,
+      71,    71,    28,    69,   143,    13,    74,    32,    13,   154,
+      24,    25,   106,   121,   138,    71,   108,   109,    78,    78,
+      78,    71,   108,   168,   168,    75,    93,    80,    70,   123,
+     145,   109,   125,   109,   109,     4,    20,    26,    64,    68,
+      70,   122,   173,   176,    75,   154,    93,   120,   121,    78,
+      78,    75,    71,   109,    22,    96,    93,   108,    69,    71,
+       4,   122,     4,     4,   176,    26,    75,    17,    18,    19,
       57,    58,    59,    60,    61,    62,    63,    64,    65,    66,
-      67,    69,   123,    73,   123,    71,    88,    71,   126,    99,
-      75,    71,    75,   125,    70,   179,   179,   179,   179,   179,
-     179,   179,   179,   179,   179,   179,   179,   179,   179,    69,
-      71,    88,    75,    97,    88
+      67,    69,   120,    73,   120,    71,    93,    71,   123,    81,
+      75,    71,    75,   122,    70,   176,   176,   176,   176,   176,
+     176,   176,   176,   176,   176,   176,   176,   176,   176,    69,
+      71,    93,    75,    80,    93
 };
 
 /* YYR1[RULE-NUM] -- Symbol kind of the left-hand side of rule RULE-NUM.  */
 static const yytype_uint8 yyr1[] =
 {
-       0,    79,    80,    81,    81,    82,    82,    83,    83,    83,
-      83,    83,    85,    86,    84,    87,    87,    87,    88,    88,
-      88,    88,    88,    88,    88,    88,    88,    88,    88,    88,
-      89,    89,    90,    91,    91,    93,    92,    95,    94,    97,
-      96,    99,    98,   100,   102,   101,   103,   103,   103,   103,
+       0,    79,    80,    81,    82,    83,    84,    85,    86,    86,
+      87,    87,    88,    88,    88,    88,    88,    90,    91,    89,
+      92,    92,    92,    93,    93,    93,    93,    93,    93,    93,
+      93,    93,    93,    93,    93,    94,    94,    95,    96,    96,
+      97,    98,    99,   100,   101,   102,   103,   103,   103,   103,
      104,   105,   106,   107,   107,   108,   108,   109,   109,   109,
      109,   109,   109,   109,   109,   109,   109,   109,   109,   109,
      109,   109,   109,   109,   109,   109,   109,   109,   109,   109,
      109,   109,   109,   109,   109,   109,   109,   109,   109,   109,
      109,   109,   110,   111,   111,   111,   111,   111,   111,   111,
-     111,   112,   111,   111,   111,   111,   111,   111,   111,   111,
      111,   111,   111,   111,   111,   111,   111,   111,   111,   111,
-     111,   111,   113,   114,   114,   114,   114,   114,   114,   114,
-     114,   114,   115,   116,   118,   117,   120,   119,   121,   121,
-     122,   123,   123,   123,   124,   124,   124,   124,   124,   125,
-     125,   126,   126,   127,   127,   128,   128,   128,   129,   129,
-     130,   131,   132,   133,   132,   134,   134,   135,   136,   137,
-     137,   138,   139,   139,   140,   140,   141,   141,   142,   142,
-     143,   143,   143,   144,   144,   145,   146,   146,   147,   147,
-     148,   148,   149,   149,   150,   150,   150,   150,   151,   152,
-     153,   153,   153,   154,   154,   155,   155,   155,   156,   156,
-     157,   157,   158,   158,   159,   160,   161,   161,   162,   162,
-     163,   164,   164,   165,   166,   166,   167,   167,   168,   168,
-     168,   169,   169,   170,   170,   170,   171,   171,   172,   172,
-     173,   174,   175,   175,   176,   176,   176,   177,   178,   179,
-     179,   179,   179,   179,   179,   179,   179,   179,   179,   179,
-     179,   179,   179,   179,   179,   179,   179,   179
+     111,   111,   111,   111,   111,   111,   111,   111,   111,   111,
+     111,   112,   113,   113,   113,   113,   113,   113,   113,   113,
+     113,   114,   115,   116,   117,   118,   118,   119,   120,   120,
+     120,   121,   121,   121,   121,   121,   122,   122,   123,   123,
+     124,   124,   125,   125,   125,   126,   126,   127,   128,   129,
+     130,   129,   131,   131,   132,   133,   134,   134,   135,   136,
+     136,   137,   137,   138,   138,   139,   139,   140,   140,   140,
+     141,   141,   142,   143,   143,   144,   144,   145,   145,   146,
+     146,   147,   147,   147,   147,   148,   149,   150,   150,   150,
+     151,   151,   152,   152,   152,   153,   153,   154,   154,   155,
+     155,   156,   157,   158,   158,   159,   159,   160,   161,   161,
+     162,   163,   163,   164,   164,   165,   165,   165,   166,   166,
+     167,   167,   167,   168,   168,   169,   169,   170,   171,   172,
+     172,   173,   173,   173,   174,   175,   176,   176,   176,   176,
+     176,   176,   176,   176,   176,   176,   176,   176,   176,   176,
+     176,   176,   176,   176,   176
 };
 
 /* YYR2[RULE-NUM] -- Number of symbols on the right-hand side of rule RULE-NUM.  */
 static const yytype_int8 yyr2[] =
 {
-       0,     2,     1,     3,     0,     0,     1,     1,     3,     1,
-       1,     1,     0,     0,     9,     1,     1,     1,     2,     1,
-       1,     1,     1,     1,     1,     1,     1,     1,     2,     2,
-       2,     3,     6,     0,     2,     0,     6,     0,     8,     0,
-      10,     0,     8,     6,     0,     4,     0,     2,     2,     3,
+       0,     2,     0,     0,     0,     0,     0,     1,     3,     0,
+       0,     1,     1,     3,     1,     1,     1,     0,     0,     9,
+       1,     1,     1,     2,     1,     1,     1,     1,     1,     1,
+       1,     1,     1,     2,     2,     2,     3,     6,     0,     2,
+       6,     8,    10,     8,     6,     4,     0,     2,     2,     3,
        1,     3,     1,     0,     4,     1,     3,     2,     3,     3,
        5,     3,     3,     3,     3,     3,     3,     3,     3,     3,
        3,     3,     3,     3,     3,     3,     3,     3,     2,     2,
        2,     2,     2,     2,     2,     2,     1,     1,     1,     1,
        1,     1,     1,     1,     1,     1,     1,     1,     3,     1,
-       1,     0,     5,     3,     3,     4,     5,     6,     7,     8,
-       7,     5,     6,     6,     8,     7,     5,     3,     5,     4,
-       4,     4,     1,     4,     4,     6,     6,     4,     4,     7,
-       6,     7,     7,     9,     0,     3,     0,     3,     2,     4,
-       4,     2,     2,     0,     3,     5,     4,     4,     2,     1,
-       1,     0,     1,     1,     1,     1,     1,     1,     1,     3,
-       3,     4,     0,     0,     5,     1,     3,     2,     3,     0,
-       3,     2,     0,     2,     1,     0,     1,     2,     1,     0,
-       1,     2,     2,     1,     2,     4,     0,     1,     1,     1,
-       1,     1,     3,     3,     1,     2,     3,     3,     4,     2,
-       0,     1,     2,     1,     3,     2,     4,     1,     0,     5,
-       1,     3,     2,     4,     3,     3,     1,     3,     2,     4,
-       1,     1,     2,     3,     1,     2,     1,     3,     0,     1,
-       2,     1,     3,     0,     1,     2,     0,     3,     1,     3,
-       1,     1,     1,     2,     1,     3,     3,     1,     1,     3,
+       1,     5,     3,     3,     4,     5,     6,     7,     8,     7,
+       5,     6,     6,     8,     7,     5,     3,     5,     4,     4,
+       4,     1,     4,     4,     6,     6,     4,     4,     7,     6,
+       7,     7,     9,     3,     3,     2,     4,     4,     2,     2,
+       0,     3,     5,     4,     4,     2,     1,     1,     0,     1,
+       1,     1,     1,     1,     1,     1,     3,     3,     4,     0,
+       0,     5,     1,     3,     2,     3,     0,     3,     2,     0,
+       2,     1,     0,     1,     2,     1,     0,     1,     2,     2,
+       1,     2,     4,     0,     1,     1,     1,     1,     1,     3,
+       3,     1,     2,     3,     3,     4,     2,     0,     1,     2,
+       1,     3,     2,     4,     1,     0,     5,     1,     3,     2,
+       4,     3,     3,     1,     3,     2,     4,     1,     1,     2,
+       3,     1,     2,     1,     3,     0,     1,     2,     1,     3,
+       0,     1,     2,     0,     3,     1,     3,     1,     1,     1,
+       2,     1,     3,     3,     1,     1,     3,     3,     3,     3,
        3,     3,     3,     3,     3,     3,     3,     3,     3,     3,
-       3,     3,     3,     3,     1,     2,     2,     2
+       3,     1,     2,     2,     2
 };
 
 
@@ -2369,1364 +2365,1340 @@ yyreduce:
     int yychar_backup = yychar;
     switch (yyn)
       {
-  case 2: /* all: program  */
-#line 205 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-           { rule_program((yyvsp[0].node)); }
-#line 2376 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 2: /* loop_start: %empty  */
+#line 206 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                   { (yyval.number) = rule_loop_open(); }
+#line 2372 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 3: /* program: program def opt_semicolon  */
+  case 3: /* foreach_start: %empty  */
+#line 207 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                      { (yyval.number) = rule_foreach_open(); }
+#line 2378 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 4: /* block_start: %empty  */
+#line 208 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                    { (yyval.number) = rule_block_open(); }
+#line 2384 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 5: /* special_context_start: %empty  */
+#line 209 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                              { (yyval.number) = rule_special_context_open(); }
+#line 2390 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 6: /* dollar_start: %empty  */
 #line 210 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_program_append(&(yyval.node), (yyvsp[-2].node), (yyvsp[-1].node)); }
-#line 2382 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                     { (yyval.contextp) = rule_dollar_open(); }
+#line 2396 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 4: /* program: %empty  */
-#line 211 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { (yyval.node) = 0; }
-#line 2388 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 7: /* all: program  */
+#line 219 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+           { rule_program((yyvsp[0].node)); }
+#line 2402 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 6: /* opt_semicolon: ';'  */
-#line 217 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 8: /* program: program def opt_semicolon  */
+#line 224 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                   { rule_program_append(&(yyval.node), (yyvsp[-2].node), (yyvsp[-1].node)); }
+#line 2408 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 9: /* program: %empty  */
+#line 225 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                   { (yyval.node) = 0; }
+#line 2414 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 11: /* opt_semicolon: ';'  */
+#line 231 "$REPO_ROOT$/src/compiler/internal/grammar.y"
          { rule_opt_semicolon(); }
-#line 2394 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2420 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 8: /* def: type name_list ';'  */
-#line 229 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 13: /* def: type name_list ';'  */
+#line 243 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                         { rule_def_global_var((yyvsp[-2].number)); (yyval.node) = 0; }
-#line 2400 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2426 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 12: /* @1: %empty  */
-#line 249 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 17: /* @1: %empty  */
+#line 263 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.number) = rule_func_type((yyvsp[-2].number), (yyvsp[-1].number), (yyvsp[0].string)); }
-#line 2406 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2432 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 13: /* @2: %empty  */
-#line 251 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 18: /* @2: %empty  */
+#line 265 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.number) = rule_func_proto((yyvsp[-3].number), (yyvsp[-5].number), &(yyvsp[-4].string), (yyvsp[-1].argument)); }
-#line 2412 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2438 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 14: /* function: type optional_star identifier @1 '(' argument ')' @2 block_or_semi  */
-#line 253 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 19: /* function: type optional_star identifier @1 '(' argument ')' @2 block_or_semi  */
+#line 267 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_func(&(yyval.node), (yyvsp[-5].number), (yyvsp[-7].number), (yyvsp[-6].string), (yyvsp[-3].argument), &(yyvsp[-1].number), &(yyvsp[0].node)); }
-#line 2418 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2444 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 15: /* block_or_semi: block  */
-#line 258 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 20: /* block_or_semi: block  */
+#line 272 "$REPO_ROOT$/src/compiler/internal/grammar.y"
           { (yyval.node) = rule_block_or_semi((yyvsp[0].decl).node); }
-#line 2424 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2450 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 16: /* block_or_semi: ';'  */
-#line 259 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 21: /* block_or_semi: ';'  */
+#line 273 "$REPO_ROOT$/src/compiler/internal/grammar.y"
           { (yyval.node) = 0; }
-#line 2430 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2456 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 17: /* block_or_semi: error  */
-#line 260 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-          { (yyval.node) = 0; }
-#line 2436 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 18: /* statement: comma_expr ';'  */
-#line 270 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { (yyval.node) = rule_statement_expr((yyvsp[-1].node)); }
-#line 2442 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 22: /* statement: for  */
+  case 22: /* block_or_semi: error  */
 #line 274 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { (yyval.node) = rule_statement_compound_stmt((yyvsp[0].decl)); }
-#line 2448 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+          { (yyval.node) = 0; }
+#line 2462 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 23: /* statement: foreach  */
-#line 275 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { (yyval.node) = rule_statement_compound_stmt((yyvsp[0].decl)); }
-#line 2454 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 23: /* statement: comma_expr ';'  */
+#line 284 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                         { (yyval.node) = rule_statement_expr((yyvsp[-1].node)); }
+#line 2468 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 26: /* statement: block  */
-#line 278 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { (yyval.node) = rule_statement_compound_stmt((yyvsp[0].decl)); }
-#line 2460 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 27: /* statement: ';'  */
-#line 279 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { (yyval.node) = 0; }
-#line 2466 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 28: /* statement: L_BREAK ';'  */
-#line 280 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { (yyval.node) = rule_statement_break(); }
-#line 2472 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 29: /* statement: L_CONTINUE ';'  */
-#line 281 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { (yyval.node) = rule_statement_continue(); }
-#line 2478 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 30: /* return: L_RETURN ';'  */
-#line 287 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_return_void(&(yyval.node)); }
-#line 2484 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 31: /* return: L_RETURN comma_expr ';'  */
+  case 27: /* statement: stmt_for  */
 #line 288 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_return_expr(&(yyval.node), (yyvsp[-1].node)); }
-#line 2490 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                         { (yyval.node) = rule_statement_compound_stmt((yyvsp[0].decl)); }
+#line 2474 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 32: /* cond: L_IF '(' comma_expr ')' statement optional_else_part  */
+  case 28: /* statement: stmt_foreach  */
+#line 289 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                         { (yyval.node) = rule_statement_compound_stmt((yyvsp[0].decl)); }
+#line 2480 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 31: /* statement: block  */
+#line 292 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                         { (yyval.node) = rule_statement_compound_stmt((yyvsp[0].decl)); }
+#line 2486 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 32: /* statement: ';'  */
+#line 293 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                         { (yyval.node) = 0; }
+#line 2492 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 33: /* statement: L_BREAK ';'  */
 #line 294 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_cond(&(yyval.node), (yyvsp[-3].node), (yyvsp[-1].node), (yyvsp[0].node)); }
-#line 2496 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                         { (yyval.node) = rule_statement_break(); }
+#line 2498 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 33: /* optional_else_part: %empty  */
-#line 298 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                { (yyval.node) = 0; }
-#line 2502 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 34: /* statement: L_CONTINUE ';'  */
+#line 295 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                         { (yyval.node) = rule_statement_continue(); }
+#line 2504 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 34: /* optional_else_part: L_ELSE statement  */
-#line 299 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                 { (yyval.node) = (yyvsp[0].node); }
-#line 2508 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 35: /* stmt_return: L_RETURN ';'  */
+#line 301 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                             { rule_return_void(&(yyval.node)); }
+#line 2510 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 35: /* @3: %empty  */
-#line 306 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { (yyval.number) = rule_loop_open(); }
-#line 2514 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 36: /* stmt_return: L_RETURN comma_expr ';'  */
+#line 302 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                             { rule_return_expr(&(yyval.node), (yyvsp[-1].node)); }
+#line 2516 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 36: /* while: L_WHILE '(' comma_expr ')' @3 statement  */
+  case 37: /* stmt_cond: L_IF '(' comma_expr ')' statement optional_else_part  */
 #line 308 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_while(&(yyval.node), (yyvsp[-3].node), (yyvsp[0].node), (yyvsp[-1].number)); }
-#line 2520 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_cond(&(yyval.node), (yyvsp[-3].node), (yyvsp[-1].node), (yyvsp[0].node)); }
+#line 2522 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 37: /* @4: %empty  */
+  case 38: /* optional_else_part: %empty  */
+#line 312 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                { (yyval.node) = 0; }
+#line 2528 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 39: /* optional_else_part: L_ELSE statement  */
 #line 313 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-       { (yyval.number) = rule_loop_open(); }
-#line 2526 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                 { (yyval.node) = (yyvsp[0].node); }
+#line 2534 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 38: /* do: L_DO @4 statement L_WHILE '(' comma_expr ')' ';'  */
-#line 315 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 40: /* stmt_while: L_WHILE '(' comma_expr ')' loop_start statement  */
+#line 319 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_while(&(yyval.node), (yyvsp[-3].node), (yyvsp[0].node), (yyvsp[-1].number)); }
+#line 2540 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 41: /* stmt_do: L_DO loop_start statement L_WHILE '(' comma_expr ')' ';'  */
+#line 325 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_do(&(yyval.node), (yyvsp[-5].node), (yyvsp[-2].node), (yyvsp[-6].number)); }
-#line 2532 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2546 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 39: /* @5: %empty  */
-#line 322 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_for_pre(&(yyvsp[-5].decl), &(yyval.number)); }
-#line 2538 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 40: /* for: L_FOR '(' for_init ';' for_expr ';' for_expr ')' @5 statement  */
-#line 324 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_for(&(yyval.decl), &(yyvsp[-7].decl), (yyvsp[-5].node), (yyvsp[-3].node), (yyvsp[0].node), (yyvsp[-1].number)); }
-#line 2544 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 41: /* @6: %empty  */
+  case 42: /* stmt_for: L_FOR '(' for_init ';' for_expr ';' for_expr ')' loop_start statement  */
 #line 331 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_foreach_pre(&(yyvsp[-3].decl), (yyvsp[-1].node), &(yyval.number)); }
-#line 2550 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_for(&(yyval.decl), &(yyvsp[-7].decl), (yyvsp[-5].node), (yyvsp[-3].node), (yyvsp[0].node), (yyvsp[-1].number)); }
+#line 2552 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 42: /* foreach: L_FOREACH '(' foreach_vars L_IN expr ')' @6 statement  */
-#line 333 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_foreach(&(yyval.decl), &(yyvsp[-5].decl), (yyvsp[0].node), (yyvsp[-1].number)); }
-#line 2556 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 43: /* stmt_foreach: L_FOREACH '(' foreach_vars L_IN expr ')' foreach_start statement  */
+#line 337 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_foreach(&(yyval.decl), &(yyvsp[-5].decl), (yyvsp[-3].node), (yyvsp[0].node), (yyvsp[-1].number)); }
+#line 2558 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 43: /* switch: switch_header '{' local_declarations case switch_block '}'  */
-#line 339 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 44: /* stmt_switch: switch_header '{' local_declarations case switch_block '}'  */
+#line 343 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_switch(&(yyval.node), (yyvsp[-5].switch_header).expr, &(yyvsp[-3].decl), (yyvsp[-2].node), (yyvsp[-1].node), (yyvsp[-5].switch_header).saved_context, (yyvsp[-5].switch_header).saved_cases_size); }
-#line 2562 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2564 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 44: /* @7: %empty  */
-#line 350 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-      { (yyval.number) = rule_block_open(); }
-#line 2568 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 45: /* block: '{' @7 block_statements '}'  */
-#line 352 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 45: /* block: '{' block_start statements '}'  */
+#line 355 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_block(&(yyval.decl), (yyvsp[-1].decl).node, (yyvsp[-2].number)); }
-#line 2574 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2570 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 46: /* block_statements: %empty  */
-#line 358 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 46: /* statements: %empty  */
+#line 361 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_block_statements_empty(&(yyval.decl)); }
-#line 2580 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2576 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 47: /* block_statements: statement block_statements  */
-#line 360 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 47: /* statements: statement statements  */
+#line 363 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_block_statements_stmt(&(yyval.decl), (yyvsp[-1].node), &(yyvsp[0].decl)); }
-#line 2586 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2582 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 48: /* block_statements: local_declaration_statement block_statements  */
-#line 362 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 48: /* statements: local_declaration_statement statements  */
+#line 365 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_block_statements_decl(&(yyval.decl), &(yyvsp[-1].decl), &(yyvsp[0].decl)); }
-#line 2592 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2588 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 49: /* block_statements: error ';' block_statements  */
-#line 364 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 49: /* statements: error ';' statements  */
+#line 367 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_block_statements_error(&(yyval.decl), &(yyvsp[0].decl)); }
-#line 2598 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2594 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 50: /* local_decl_statement_header: basic_type  */
-#line 369 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 372 "$REPO_ROOT$/src/compiler/internal/grammar.y"
               { rule_local_declaration_statement_set_type((yyvsp[0].number)); (yyval.number) = (yyvsp[0].number); }
-#line 2604 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2600 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 51: /* local_declaration_statement: local_decl_statement_header local_name_list ';'  */
-#line 374 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 377 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_local_declaration_statement(&(yyval.decl), &(yyvsp[-1].decl)); }
-#line 2610 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2606 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 52: /* local_decl_header: basic_type  */
-#line 379 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 382 "$REPO_ROOT$/src/compiler/internal/grammar.y"
               { rule_local_declarations_set_type((yyvsp[0].number)); (yyval.number) = (yyvsp[0].number); }
-#line 2616 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2612 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 53: /* local_declarations: %empty  */
-#line 384 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 387 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.decl).node = 0; (yyval.decl).num = 0; }
-#line 2622 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2618 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 54: /* local_declarations: local_declarations local_decl_header local_name_list ';'  */
-#line 386 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 389 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_local_declarations(&(yyval.decl), &(yyvsp[-3].decl), &(yyvsp[-1].decl)); }
-#line 2628 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 55: /* comma_expr: expr  */
-#line 404 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                          { (yyval.node) = (yyvsp[0].node); }
-#line 2634 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2624 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 56: /* comma_expr: comma_expr ',' expr  */
-#line 405 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                          { rule_comma_expr(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2640 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 408 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                { rule_comma_expr(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2630 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 57: /* expr: ref lvalue  */
-#line 409 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 412 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                       { rule_expr_ref(&(yyval.node), (yyvsp[0].node)); }
-#line 2646 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2636 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 58: /* expr: lvalue L_ASSIGN expr  */
-#line 410 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 413 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                       { rule_expr_assign(&(yyval.node), (yyvsp[-2].node), (yyvsp[-1].number), (yyvsp[0].node)); }
-#line 2652 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2642 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 59: /* expr: error L_ASSIGN expr  */
-#line 411 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 414 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                       { rule_expr_assign_error(&(yyval.node), (yyvsp[0].node)); }
-#line 2658 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2648 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 60: /* expr: expr '?' expr ':' expr  */
-#line 413 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                      { rule_expr_ternary(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2664 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 416 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                                            { rule_expr_ternary(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2654 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 61: /* expr: expr L_QUESTION_QUESTION expr  */
-#line 414 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                      { rule_expr_nullish(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2670 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 417 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                                { rule_expr_nullish(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2660 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 62: /* expr: expr L_LOR expr  */
-#line 415 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                      { rule_expr_lor(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2676 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 418 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                                { rule_expr_lor(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2666 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 63: /* expr: expr L_LAND expr  */
-#line 416 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                      { rule_expr_land(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2682 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 419 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                                { rule_expr_land(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2672 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 64: /* expr: expr '|' expr  */
-#line 418 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { rule_expr_or(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2688 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 421 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                              { rule_expr_or(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2678 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 65: /* expr: expr '^' expr  */
-#line 419 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { rule_expr_xor(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2694 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 422 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                              { rule_expr_xor(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2684 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 66: /* expr: expr '&' expr  */
-#line 420 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { rule_expr_and(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2700 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 423 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                              { rule_expr_and(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2690 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 67: /* expr: expr L_EQ expr  */
-#line 422 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                        { rule_expr_eq(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2706 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 425 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                  { rule_expr_eq(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2696 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 68: /* expr: expr L_NE expr  */
-#line 423 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                        { rule_expr_ne(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2712 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 426 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                  { rule_expr_ne(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2702 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 69: /* expr: expr L_ORDER expr  */
-#line 424 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                        { rule_expr_order(&(yyval.node), (yyvsp[-2].node), (yyvsp[-1].number), (yyvsp[0].node)); }
-#line 2718 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 427 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                  { rule_expr_order(&(yyval.node), (yyvsp[-2].node), (yyvsp[-1].number), (yyvsp[0].node)); }
+#line 2708 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 70: /* expr: expr '<' expr  */
-#line 425 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                        { rule_expr_lt(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2724 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 428 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                  { rule_expr_lt(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2714 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 71: /* expr: expr L_LSH expr  */
-#line 427 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                     { rule_expr_lsh(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2730 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 430 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                               { rule_expr_lsh(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2720 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 72: /* expr: expr L_RSH expr  */
-#line 428 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                     { rule_expr_rsh(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2736 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 431 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                               { rule_expr_rsh(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2726 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 73: /* expr: expr '+' expr  */
-#line 430 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                   { rule_expr_add(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2742 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 433 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                             { rule_expr_add(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2732 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 74: /* expr: expr '-' expr  */
-#line 431 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                   { rule_expr_sub(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2748 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 434 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                             { rule_expr_sub(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2738 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 75: /* expr: expr '*' expr  */
-#line 432 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                   { rule_expr_mul(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2754 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 435 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                             { rule_expr_mul(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2744 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 76: /* expr: expr '%' expr  */
-#line 433 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                   { rule_expr_mod(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2760 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 436 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                             { rule_expr_mod(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2750 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 77: /* expr: expr '/' expr  */
-#line 434 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                   { rule_expr_div(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 2766 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 437 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                             { rule_expr_div(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 2756 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 78: /* expr: cast expr  */
-#line 436 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                               { rule_expr_cast(&(yyval.node), (yyvsp[-1].number), (yyvsp[0].node)); }
-#line 2772 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 439 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                    { rule_expr_cast(&(yyval.node), (yyvsp[-1].number), (yyvsp[0].node)); }
+#line 2762 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 79: /* expr: L_INC lvalue  */
-#line 437 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 440 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                { rule_expr_pre_inc(&(yyval.node), (yyvsp[0].node)); }
-#line 2778 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2768 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 80: /* expr: L_DEC lvalue  */
-#line 438 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 441 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                { rule_expr_pre_dec(&(yyval.node), (yyvsp[0].node)); }
-#line 2784 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2774 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 81: /* expr: L_NOT expr  */
-#line 439 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                               { rule_expr_not(&(yyval.node), (yyvsp[0].node)); }
-#line 2790 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 442 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                    { rule_expr_not(&(yyval.node), (yyvsp[0].node)); }
+#line 2780 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 82: /* expr: '~' expr  */
-#line 440 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                               { rule_expr_compl(&(yyval.node), (yyvsp[0].node)); }
-#line 2796 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 443 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                    { rule_expr_compl(&(yyval.node), (yyvsp[0].node)); }
+#line 2786 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 83: /* expr: '-' expr  */
-#line 441 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                               { rule_expr_neg(&(yyval.node), (yyvsp[0].node)); }
-#line 2802 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 444 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                    { rule_expr_neg(&(yyval.node), (yyvsp[0].node)); }
+#line 2792 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 84: /* expr: lvalue L_INC  */
-#line 443 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 446 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                   { rule_expr_post_inc(&(yyval.node), (yyvsp[-1].node)); }
-#line 2808 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2798 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 85: /* expr: lvalue L_DEC  */
-#line 444 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 447 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                   { rule_expr_post_dec(&(yyval.node), (yyvsp[-1].node)); }
-#line 2814 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2804 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 92: /* lvalue: primary_expr  */
-#line 456 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 459 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                 { (yyval.node) = rule_lvalue((yyvsp[0].node)); }
-#line 2820 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2810 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 94: /* primary_expr: L_DEFINED_NAME  */
-#line 466 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 469 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                      { rule_primary_expr_defined_name(&(yyval.node), (yyvsp[0].ihe)); }
-#line 2826 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2816 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 95: /* primary_expr: L_IDENTIFIER  */
-#line 467 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 470 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                      { rule_primary_expr_identifier(&(yyval.node), (yyvsp[0].string)); }
-#line 2832 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2822 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 96: /* primary_expr: L_PARAMETER  */
-#line 468 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 471 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                      { rule_primary_expr_parameter(&(yyval.node), (yyvsp[0].number)); }
-#line 2838 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2828 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
   case 98: /* primary_expr: '(' comma_expr ')'  */
-#line 470 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 473 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                      { (yyval.node) = (yyvsp[-1].node); }
-#line 2844 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2834 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 101: /* @8: %empty  */
-#line 476 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-            { rule_dollar_open(&(yyval.contextp)); }
-#line 2850 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 102: /* primary_expr: '$' '(' @8 comma_expr ')'  */
-#line 477 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 101: /* primary_expr: '$' '(' dollar_start comma_expr ')'  */
+#line 479 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_primary_expr_dollar_expr(&(yyval.node), (yyvsp[-2].contextp), (yyvsp[-1].node)); }
-#line 2856 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2840 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 103: /* primary_expr: primary_expr L_ARROW identifier  */
-#line 480 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                      { rule_primary_expr_member_arrow(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].string)); }
-#line 2862 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 102: /* primary_expr: primary_expr L_ARROW identifier  */
+#line 482 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                                 { rule_primary_expr_member_arrow(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].string)); }
+#line 2846 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 104: /* primary_expr: primary_expr L_DOT identifier  */
-#line 481 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                      { rule_primary_expr_member_dot(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].string)); }
-#line 2868 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 103: /* primary_expr: primary_expr L_DOT identifier  */
+#line 483 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                                 { rule_primary_expr_member_dot(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].string)); }
+#line 2852 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 105: /* primary_expr: primary_expr '[' comma_expr ']'  */
-#line 486 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_index(&(yyval.node), (yyvsp[-3].node), (yyvsp[-1].node)); }
-#line 2874 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 106: /* primary_expr: primary_expr '[' '<' comma_expr ']'  */
+  case 104: /* primary_expr: primary_expr '[' comma_expr ']'  */
 #line 488 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_index_r(&(yyval.node), (yyvsp[-4].node), (yyvsp[-1].node)); }
-#line 2880 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_primary_expr_index(&(yyval.node), (yyvsp[-3].node), (yyvsp[-1].node)); }
+#line 2858 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 107: /* primary_expr: primary_expr '[' comma_expr L_RANGE comma_expr ']'  */
+  case 105: /* primary_expr: primary_expr '[' '<' comma_expr ']'  */
 #line 490 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_range_nn(&(yyval.node), (yyvsp[-5].node), (yyvsp[-3].node), (yyvsp[-1].node)); }
-#line 2886 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_primary_expr_index_r(&(yyval.node), (yyvsp[-4].node), (yyvsp[-1].node)); }
+#line 2864 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 108: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE comma_expr ']'  */
+  case 106: /* primary_expr: primary_expr '[' comma_expr L_RANGE comma_expr ']'  */
 #line 492 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_range_rn(&(yyval.node), (yyvsp[-6].node), (yyvsp[-3].node), (yyvsp[-1].node)); }
-#line 2892 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_primary_expr_range_nn(&(yyval.node), (yyvsp[-5].node), (yyvsp[-3].node), (yyvsp[-1].node)); }
+#line 2870 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 109: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE '<' comma_expr ']'  */
+  case 107: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE comma_expr ']'  */
 #line 494 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_range_rr(&(yyval.node), (yyvsp[-7].node), (yyvsp[-4].node), (yyvsp[-1].node)); }
-#line 2898 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 110: /* primary_expr: primary_expr '[' comma_expr L_RANGE '<' comma_expr ']'  */
-#line 496 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_range_nr(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-1].node)); }
-#line 2904 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 111: /* primary_expr: primary_expr '[' comma_expr L_RANGE ']'  */
-#line 498 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_range_ne(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node)); }
-#line 2910 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 112: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE ']'  */
-#line 500 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_range_re(&(yyval.node), (yyvsp[-5].node), (yyvsp[-2].node)); }
-#line 2916 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 113: /* primary_expr: primary_expr '[' L_RANGE '<' comma_expr ']'  */
-#line 502 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_range_nr(&(yyval.node), (yyvsp[-5].node), 0, (yyvsp[-1].node)); }
-#line 2922 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 114: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE '<' expr ']'  */
-#line 505 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_range_rr(&(yyval.node), (yyvsp[-7].node), (yyvsp[-4].node), (yyvsp[-1].node)); }
-#line 2928 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 115: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE expr ']'  */
-#line 507 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_primary_expr_range_rn(&(yyval.node), (yyvsp[-6].node), (yyvsp[-3].node), (yyvsp[-1].node)); }
-#line 2934 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2876 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 116: /* primary_expr: lambda_return_type '(' argument ')' block  */
-#line 512 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 108: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE '<' comma_expr ']'  */
+#line 496 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_primary_expr_range_rr(&(yyval.node), (yyvsp[-7].node), (yyvsp[-4].node), (yyvsp[-1].node)); }
+#line 2882 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 109: /* primary_expr: primary_expr '[' comma_expr L_RANGE '<' comma_expr ']'  */
+#line 498 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_primary_expr_range_nr(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-1].node)); }
+#line 2888 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 110: /* primary_expr: primary_expr '[' comma_expr L_RANGE ']'  */
+#line 500 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_primary_expr_range_ne(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node)); }
+#line 2894 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 111: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE ']'  */
+#line 502 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_primary_expr_range_re(&(yyval.node), (yyvsp[-5].node), (yyvsp[-2].node)); }
+#line 2900 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 112: /* primary_expr: primary_expr '[' L_RANGE '<' comma_expr ']'  */
+#line 504 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_primary_expr_range_nr(&(yyval.node), (yyvsp[-5].node), 0, (yyvsp[-1].node)); }
+#line 2906 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 113: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE '<' expr ']'  */
+#line 507 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_primary_expr_range_rr(&(yyval.node), (yyvsp[-7].node), (yyvsp[-4].node), (yyvsp[-1].node)); }
+#line 2912 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 114: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE expr ']'  */
+#line 509 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_primary_expr_range_rn(&(yyval.node), (yyvsp[-6].node), (yyvsp[-3].node), (yyvsp[-1].node)); }
+#line 2918 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 115: /* primary_expr: lambda_return_type '(' argument ')' block  */
+#line 514 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_primary_expr_anon_func(&(yyval.node), &(yyvsp[-4].func_block), &(yyvsp[-2].argument), &(yyvsp[0].decl)); }
-#line 2940 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2924 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 117: /* primary_expr: functional_open ':' ')'  */
-#line 519 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_functional_1(&(yyval.node), (yyvsp[-2].number)); }
-#line 2946 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 118: /* primary_expr: functional_open ',' arg_list ':' ')'  */
+  case 116: /* primary_expr: functional_open ':' ')'  */
 #line 521 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_primary_expr_functional_2(&(yyval.node), (yyvsp[-4].number), (yyvsp[-2].node)); }
-#line 2952 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_primary_expr_functional_1(&(yyval.node), (yyvsp[-2].number)); }
+#line 2930 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 119: /* primary_expr: L_FUNCTION_OPEN comma_expr ':' ')'  */
+  case 117: /* primary_expr: functional_open ',' arg_list ':' ')'  */
 #line 523 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_primary_expr_functional_2(&(yyval.node), (yyvsp[-4].number), (yyvsp[-2].node)); }
+#line 2936 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 118: /* primary_expr: L_FUNCTION_OPEN comma_expr ':' ')'  */
+#line 525 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_primary_expr_functional_3(&(yyval.node), (yyvsp[-2].node)); }
-#line 2958 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2942 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 120: /* primary_expr: L_MAPPING_OPEN opt_pair_list ']' ')'  */
-#line 526 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 119: /* primary_expr: L_MAPPING_OPEN opt_pair_list ']' ')'  */
+#line 528 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                            { rule_primary_expr_mapping(&(yyval.node), (yyvsp[-2].node)); }
-#line 2964 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2948 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 121: /* primary_expr: L_ARRAY_OPEN opt_arg_list '}' ')'  */
-#line 527 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 120: /* primary_expr: L_ARRAY_OPEN opt_arg_list '}' ')'  */
+#line 529 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                            { rule_primary_expr_array(&(yyval.node), (yyvsp[-2].node)); }
-#line 2970 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2954 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 122: /* call_open: '('  */
-#line 537 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 121: /* call_open: '('  */
+#line 539 "$REPO_ROOT$/src/compiler/internal/grammar.y"
        { rule_call_open(&(yyval.call_open).saved_context, &(yyval.call_open).saved_refs); }
-#line 2976 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 2960 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 123: /* function_call: efun_override call_open opt_arg_list ')'  */
-#line 551 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_function_call_efun(&(yyval.node), (yyvsp[-3].number), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
-#line 2982 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 124: /* function_call: L_NEW call_open opt_arg_list ')'  */
+  case 122: /* function_call: efun_override call_open opt_arg_list ')'  */
 #line 553 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_function_call_new(&(yyval.node), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
-#line 2988 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_function_call_efun(&(yyval.node), (yyvsp[-3].number), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
+#line 2966 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 125: /* function_call: L_NEW '(' L_CLASS L_DEFINED_NAME opt_class_init ')'  */
+  case 123: /* function_call: L_NEW call_open opt_arg_list ')'  */
 #line 555 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_function_call_new_class(&(yyval.node), (yyvsp[-2].ihe), (yyvsp[-1].node)); }
-#line 2994 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_function_call_new(&(yyval.node), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
+#line 2972 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 126: /* function_call: L_NEW '(' L_CLASS L_IDENTIFIER opt_class_init ')'  */
+  case 124: /* function_call: L_NEW '(' L_CLASS L_DEFINED_NAME opt_class_init ')'  */
 #line 557 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_function_call_new_class_undef(&(yyval.node), (yyvsp[-2].string), (yyvsp[-1].node)); }
-#line 3000 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_function_call_new_class(&(yyval.node), (yyvsp[-2].ihe), (yyvsp[-1].node)); }
+#line 2978 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 127: /* function_call: L_DEFINED_NAME call_open opt_arg_list ')'  */
+  case 125: /* function_call: L_NEW '(' L_CLASS L_IDENTIFIER opt_class_init ')'  */
 #line 559 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_function_call_defined_name(&(yyval.node), (yyvsp[-3].ihe), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
-#line 3006 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_function_call_new_class_undef(&(yyval.node), (yyvsp[-2].string), (yyvsp[-1].node)); }
+#line 2984 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 128: /* function_call: function_name call_open opt_arg_list ')'  */
+  case 126: /* function_call: L_DEFINED_NAME call_open opt_arg_list ')'  */
 #line 561 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_function_call_name(&(yyval.node), (yyvsp[-3].string), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
-#line 3012 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_function_call_defined_name(&(yyval.node), (yyvsp[-3].ihe), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
+#line 2990 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 129: /* function_call: primary_expr '[' comma_expr ']' call_open opt_arg_list ')'  */
+  case 127: /* function_call: function_name call_open opt_arg_list ')'  */
 #line 563 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_function_call_indexed(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
-#line 3018 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_function_call_name(&(yyval.node), (yyvsp[-3].string), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
+#line 2996 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 130: /* function_call: primary_expr L_ARROW identifier call_open opt_arg_list ')'  */
+  case 128: /* function_call: primary_expr '[' comma_expr ']' call_open opt_arg_list ')'  */
 #line 565 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-    { rule_function_call_arrow(&(yyval.node), (yyvsp[-5].node), (yyvsp[-3].string), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
-#line 3024 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    { rule_function_call_indexed(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
+#line 3002 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 131: /* function_call: '(' '*' comma_expr ')' call_open opt_arg_list ')'  */
+  case 129: /* function_call: primary_expr L_ARROW identifier call_open opt_arg_list ')'  */
 #line 567 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+    { rule_function_call_arrow(&(yyval.node), (yyvsp[-5].node), (yyvsp[-3].string), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
+#line 3008 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 130: /* function_call: '(' '*' comma_expr ')' call_open opt_arg_list ')'  */
+#line 569 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_function_call_star(&(yyval.node), (yyvsp[-4].node), (yyvsp[-1].node), (yyvsp[-2].call_open).saved_context, (yyvsp[-2].call_open).saved_refs); }
-#line 3030 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3014 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 132: /* sscanf: L_SSCANF '(' expr ',' expr lvalue_list ')'  */
-#line 578 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 131: /* sscanf: L_SSCANF '(' expr ',' expr lvalue_list ')'  */
+#line 580 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_sscanf(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[-1].node)); }
-#line 3036 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3020 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 133: /* parse_command: L_PARSE_COMMAND '(' expr ',' expr ',' expr lvalue_list ')'  */
-#line 584 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 132: /* parse_command: L_PARSE_COMMAND '(' expr ',' expr ',' expr lvalue_list ')'  */
+#line 586 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_parse_command(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[-1].node)); }
-#line 3042 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3026 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 134: /* @9: %empty  */
-#line 590 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-          { (yyval.number) = rule_special_context_open(); }
-#line 3048 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 135: /* catch: L_CATCH @9 expr_or_block  */
+  case 133: /* catch: L_CATCH special_context_start expr_or_block  */
 #line 592 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_catch(&(yyval.node), (yyvsp[0].node), (yyvsp[-1].number)); }
-#line 3054 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3032 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 136: /* @10: %empty  */
+  case 134: /* time_expression: L_TIME_EXPRESSION special_context_start expr_or_block  */
 #line 598 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                    { (yyval.number) = rule_special_context_open(); }
-#line 3060 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 137: /* time_expression: L_TIME_EXPRESSION @10 expr_or_block  */
-#line 600 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_time_expression(&(yyval.node), (yyvsp[0].node), (yyvsp[-1].number)); }
-#line 3066 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3038 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 138: /* tree: L_TREE block  */
-#line 606 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 135: /* tree: L_TREE block  */
+#line 604 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_tree_block(&(yyval.node), (yyvsp[0].decl).node); }
-#line 3072 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3044 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 139: /* tree: L_TREE '(' comma_expr ')'  */
-#line 608 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 136: /* tree: L_TREE '(' comma_expr ')'  */
+#line 606 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_tree_expr(&(yyval.node), (yyvsp[-1].node)); }
-#line 3078 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3050 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 140: /* switch_header: L_SWITCH '(' comma_expr ')'  */
-#line 619 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 137: /* switch_header: L_SWITCH '(' comma_expr ')'  */
+#line 617 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.switch_header).expr = (yyvsp[-1].node); rule_switch_pre(&(yyval.switch_header).saved_context, &(yyval.switch_header).saved_cases_size); }
-#line 3084 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3056 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 141: /* switch_block: case switch_block  */
+  case 138: /* switch_block: case switch_block  */
+#line 622 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                   { rule_switch_block_case(&(yyval.node), (yyvsp[-1].node), (yyvsp[0].node)); }
+#line 3062 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 139: /* switch_block: statement switch_block  */
+#line 623 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                   { rule_switch_block_stmt(&(yyval.node), (yyvsp[-1].node), (yyvsp[0].node)); }
+#line 3068 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 140: /* switch_block: %empty  */
 #line 624 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                            { rule_switch_block_case(&(yyval.node), (yyvsp[-1].node), (yyvsp[0].node)); }
-#line 3090 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 142: /* switch_block: statement switch_block  */
-#line 625 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                            { rule_switch_block_stmt(&(yyval.node), (yyvsp[-1].node), (yyvsp[0].node)); }
-#line 3096 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 143: /* switch_block: %empty  */
-#line 626 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                             { rule_switch_block_empty(&(yyval.node)); }
-#line 3102 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3074 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 144: /* case: L_CASE case_label ':'  */
-#line 633 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 141: /* case: L_CASE case_label ':'  */
+#line 631 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_case_single(&(yyval.node), (yyvsp[-1].node)); }
-#line 3108 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3080 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 145: /* case: L_CASE case_label L_RANGE case_label ':'  */
-#line 635 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 142: /* case: L_CASE case_label L_RANGE case_label ':'  */
+#line 633 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_case_range(&(yyval.node), (yyvsp[-3].node), (yyvsp[-1].node)); }
-#line 3114 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3086 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 146: /* case: L_CASE case_label L_RANGE ':'  */
-#line 637 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 143: /* case: L_CASE case_label L_RANGE ':'  */
+#line 635 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_case_range_from(&(yyval.node), (yyvsp[-2].node)); }
-#line 3120 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3092 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 147: /* case: L_CASE L_RANGE case_label ':'  */
-#line 639 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 144: /* case: L_CASE L_RANGE case_label ':'  */
+#line 637 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_case_range_to(&(yyval.node), (yyvsp[-1].node)); }
-#line 3126 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3098 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 148: /* case: L_DEFAULT ':'  */
-#line 641 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 145: /* case: L_DEFAULT ':'  */
+#line 639 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_case_default(&(yyval.node)); }
-#line 3132 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3104 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 149: /* case_label: constant  */
-#line 647 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 146: /* case_label: constant  */
+#line 645 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                   { rule_case_label_constant(&(yyval.node), (yyvsp[0].number)); }
-#line 3138 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3110 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 150: /* case_label: string_const  */
-#line 648 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 147: /* case_label: string_const  */
+#line 646 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                   { rule_case_label_string(&(yyval.node), (yyvsp[0].string)); }
-#line 3144 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3116 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 151: /* for_expr: %empty  */
-#line 658 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 148: /* for_expr: %empty  */
+#line 656 "$REPO_ROOT$/src/compiler/internal/grammar.y"
               { (yyval.node) = 0; }
-#line 3150 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3122 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 153: /* for_init: for_expr  */
-#line 665 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 150: /* for_init: for_expr  */
+#line 663 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_for_init_expr(&(yyval.decl), (yyvsp[0].node)); }
-#line 3156 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3128 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 154: /* for_init: single_new_local_def_with_init  */
-#line 667 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 151: /* for_init: single_new_local_def_with_init  */
+#line 665 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_for_init_local(&(yyval.decl), (yyvsp[0].node)); }
-#line 3162 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3134 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 155: /* foreach_var: L_DEFINED_NAME  */
-#line 672 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 152: /* foreach_var: L_DEFINED_NAME  */
+#line 670 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                           { rule_foreach_var_defined(&(yyval.decl), (yyvsp[0].ihe)); }
-#line 3168 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3140 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 156: /* foreach_var: single_new_local_def  */
-#line 673 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 153: /* foreach_var: single_new_local_def  */
+#line 671 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                           { rule_foreach_var_new_local(&(yyval.decl), (yyvsp[0].number)); }
-#line 3174 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3146 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 157: /* foreach_var: L_IDENTIFIER  */
-#line 674 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 154: /* foreach_var: L_IDENTIFIER  */
+#line 672 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                           { rule_foreach_var_identifier(&(yyval.decl), (yyvsp[0].string)); }
-#line 3180 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3152 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 158: /* foreach_vars: foreach_var  */
-#line 680 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 155: /* foreach_vars: foreach_var  */
+#line 678 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_foreach_vars_single(&(yyval.decl), &(yyvsp[0].decl)); }
-#line 3186 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3158 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 159: /* foreach_vars: foreach_var ',' foreach_var  */
-#line 682 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 156: /* foreach_vars: foreach_var ',' foreach_var  */
+#line 680 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_foreach_vars_double(&(yyval.decl), &(yyvsp[-2].decl), &(yyvsp[0].decl)); }
-#line 3192 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3164 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 160: /* type_decl: class_header member_list '}'  */
-#line 693 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 157: /* type_decl: class_header member_list '}'  */
+#line 691 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_define_class_members((yyvsp[-2].class_header).ihe, (yyvsp[-2].class_header).classname_index); (yyval.node) = 0; }
-#line 3198 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3170 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 161: /* class_header: type_modifier_list L_CLASS identifier '{'  */
-#line 699 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 158: /* class_header: type_modifier_list L_CLASS identifier '{'  */
+#line 697 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.class_header).ihe = rule_define_class(&(yyval.class_header).classname_index, (yyvsp[-1].string)); }
-#line 3204 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3176 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 163: /* $@11: %empty  */
-#line 705 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 160: /* $@3: %empty  */
+#line 703 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                            { rule_member_list_set_type((yyvsp[0].number)); }
-#line 3210 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3182 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 167: /* member_name: optional_star identifier  */
-#line 717 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 164: /* member_name: optional_star identifier  */
+#line 715 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                             { rule_member_name((yyvsp[-1].number), (yyvsp[0].string)); }
-#line 3216 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3188 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 168: /* class_init: identifier ':' expr  */
-#line 722 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 165: /* class_init: identifier ':' expr  */
+#line 720 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                        { (yyval.node) = rule_class_init((yyvsp[-2].string), (yyvsp[0].node)); }
-#line 3222 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3194 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 169: /* opt_class_init: %empty  */
-#line 727 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 166: /* opt_class_init: %empty  */
+#line 725 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                    { (yyval.node) = rule_opt_class_init_empty(); }
-#line 3228 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3200 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 170: /* opt_class_init: opt_class_init ',' class_init  */
-#line 728 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                   { (yyval.node) = rule_opt_class_init((yyvsp[-2].node), (yyvsp[0].node)); }
-#line 3234 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 167: /* opt_class_init: opt_class_init ',' class_init  */
+#line 726 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                         { (yyval.node) = rule_opt_class_init((yyvsp[-2].node), (yyvsp[0].node)); }
+#line 3206 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 171: /* type: type_modifier_list opt_basic_type  */
-#line 740 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 168: /* type: type_modifier_list opt_basic_type  */
+#line 738 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                      { (yyval.number) = rule_type((yyvsp[-1].number), (yyvsp[0].number)); }
-#line 3240 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3212 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 172: /* type_modifier_list: %empty  */
-#line 745 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 169: /* type_modifier_list: %empty  */
+#line 743 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                          { (yyval.number) = 0; }
-#line 3246 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3218 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 173: /* type_modifier_list: L_TYPE_MODIFIER type_modifier_list  */
-#line 746 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                         { (yyval.number) = rule_type_modifier_list((yyvsp[-1].number), (yyvsp[0].number)); }
-#line 3252 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 170: /* type_modifier_list: L_TYPE_MODIFIER type_modifier_list  */
+#line 744 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                               { (yyval.number) = rule_type_modifier_list((yyvsp[-1].number), (yyvsp[0].number)); }
+#line 3224 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 175: /* opt_basic_type: %empty  */
-#line 752 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 172: /* opt_basic_type: %empty  */
+#line 750 "$REPO_ROOT$/src/compiler/internal/grammar.y"
             { (yyval.number) = rule_opt_basic_type_empty(); }
-#line 3258 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3230 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 177: /* basic_type: opt_atomic_type L_ARRAY  */
-#line 758 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 174: /* basic_type: opt_atomic_type L_ARRAY  */
+#line 756 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                              { (yyval.number) = (yyvsp[-1].number) | TYPE_MOD_ARRAY; }
-#line 3264 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3236 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 179: /* opt_atomic_type: %empty  */
-#line 764 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 176: /* opt_atomic_type: %empty  */
+#line 762 "$REPO_ROOT$/src/compiler/internal/grammar.y"
             { (yyval.number) = rule_opt_basic_type_empty(); }
-#line 3270 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3242 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 181: /* atomic_type: L_CLASS L_DEFINED_NAME  */
-#line 770 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 178: /* atomic_type: L_CLASS L_DEFINED_NAME  */
+#line 768 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                             { (yyval.number) = rule_atomic_type_class((yyvsp[0].ihe)); }
-#line 3276 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3248 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 182: /* atomic_type: L_CLASS L_IDENTIFIER  */
-#line 771 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 179: /* atomic_type: L_CLASS L_IDENTIFIER  */
+#line 769 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                             { (yyval.number) = rule_atomic_type_class_identifier((yyvsp[0].string)); }
-#line 3282 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3254 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 184: /* arg_type: basic_type ref  */
-#line 777 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 181: /* arg_type: basic_type ref  */
+#line 775 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                     { (yyval.number) = (yyvsp[-1].number) | LOCAL_MOD_REF; }
-#line 3288 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3260 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 185: /* cast: '(' basic_type optional_star ')'  */
-#line 782 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 182: /* cast: '(' basic_type optional_star ')'  */
+#line 780 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                     { (yyval.number) = rule_cast((yyvsp[-2].number), (yyvsp[-1].number)); }
-#line 3294 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3266 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 186: /* optional_star: %empty  */
-#line 787 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 183: /* optional_star: %empty  */
+#line 785 "$REPO_ROOT$/src/compiler/internal/grammar.y"
           { (yyval.number) = 0; }
-#line 3300 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3272 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 187: /* optional_star: '*'  */
-#line 788 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 184: /* optional_star: '*'  */
+#line 786 "$REPO_ROOT$/src/compiler/internal/grammar.y"
           { (yyval.number) = TYPE_MOD_ARRAY; }
-#line 3306 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3278 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 188: /* identifier: L_DEFINED_NAME  */
-#line 798 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 185: /* identifier: L_DEFINED_NAME  */
+#line 796 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                   { (yyval.string) = rule_identifier_defined_name((yyvsp[0].ihe)); }
-#line 3312 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3284 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 191: /* new_local_name: L_DEFINED_NAME  */
-#line 805 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 188: /* new_local_name: L_DEFINED_NAME  */
+#line 803 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                     { (yyval.string) = rule_new_local_name_redefine((yyvsp[0].ihe)); }
-#line 3318 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3290 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 192: /* efun_override: L_EFUN L_COLON_COLON identifier  */
-#line 810 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 189: /* efun_override: L_EFUN L_COLON_COLON identifier  */
+#line 808 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                    { (yyval.number) = rule_efun_override((yyvsp[0].string)); }
-#line 3324 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3296 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 193: /* efun_override: L_EFUN L_COLON_COLON L_NEW  */
-#line 811 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 190: /* efun_override: L_EFUN L_COLON_COLON L_NEW  */
+#line 809 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                    { (yyval.number) = rule_efun_override_new(); }
-#line 3330 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3302 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 195: /* function_name: L_COLON_COLON identifier  */
-#line 822 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 192: /* function_name: L_COLON_COLON identifier  */
+#line 820 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                            { (yyval.string) = rule_function_name_colon_colon((yyvsp[0].string)); }
-#line 3336 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3308 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 196: /* function_name: L_BASIC_TYPE L_COLON_COLON identifier  */
-#line 823 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 193: /* function_name: L_BASIC_TYPE L_COLON_COLON identifier  */
+#line 821 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                            { (yyval.string) = rule_function_name_type((yyvsp[-2].number), (yyvsp[0].string)); }
-#line 3342 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3314 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 197: /* function_name: identifier L_COLON_COLON identifier  */
-#line 824 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                           { (yyval.string) = rule_function_name_obj((yyvsp[-2].string), (yyvsp[0].string)); }
-#line 3348 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 194: /* function_name: identifier L_COLON_COLON identifier  */
+#line 822 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                                    { (yyval.string) = rule_function_name_obj((yyvsp[-2].string), (yyvsp[0].string)); }
+#line 3320 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 198: /* inheritance: type_modifier_list L_INHERIT string_const ';'  */
-#line 830 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 195: /* inheritance: type_modifier_list L_INHERIT string_const ';'  */
+#line 828 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { if (rule_inheritence(&(yyval.node), (yyvsp[-3].number), (yyvsp[-1].string))) { YYACCEPT; } }
-#line 3354 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3326 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 199: /* modifier_change: type_modifier_list ':'  */
-#line 835 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 196: /* modifier_change: type_modifier_list ':'  */
+#line 833 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                           { (yyval.node) = rule_modifier_change((yyvsp[-1].number)); }
-#line 3360 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3332 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 200: /* argument: %empty  */
-#line 846 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 197: /* argument: %empty  */
+#line 844 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.argument).num_arg = 0; (yyval.argument).flags = 0; }
-#line 3366 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3338 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 202: /* argument: argument_list L_DOT_DOT_DOT  */
-#line 849 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 199: /* argument: argument_list L_DOT_DOT_DOT  */
+#line 847 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_argument_varargs(&(yyval.argument), &(yyvsp[-1].argument)); }
-#line 3372 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3344 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 203: /* argument_list: param_decl  */
-#line 855 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 200: /* argument_list: param_decl  */
+#line 853 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_argument_list_single(&(yyval.argument), (yyvsp[0].number)); }
-#line 3378 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3350 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 204: /* argument_list: argument_list ',' param_decl  */
-#line 857 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 201: /* argument_list: argument_list ',' param_decl  */
+#line 855 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_argument_list_multi(&(yyval.argument), &(yyvsp[-2].argument), (yyvsp[0].number)); }
-#line 3384 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3356 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 205: /* param_decl: arg_type optional_star  */
-#line 867 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 202: /* param_decl: arg_type optional_star  */
+#line 865 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.number) = rule_param_decl_typed((yyvsp[-1].number) | (yyvsp[0].number)); }
-#line 3390 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3362 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 206: /* param_decl: arg_type optional_star new_local_name optional_default_arg_value  */
-#line 869 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 203: /* param_decl: arg_type optional_star new_local_name optional_default_arg_value  */
+#line 867 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.number) = rule_param_decl_typed_name((yyvsp[-3].number) | (yyvsp[-2].number), (yyvsp[-1].string), (yyvsp[0].node)); }
-#line 3396 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3368 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 207: /* param_decl: new_local_name  */
-#line 871 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 204: /* param_decl: new_local_name  */
+#line 869 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.number) = rule_param_decl_untyped_name((yyvsp[0].string)); }
-#line 3402 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3374 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 208: /* optional_default_arg_value: %empty  */
-#line 876 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 205: /* optional_default_arg_value: %empty  */
+#line 874 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                           { (yyval.node) = 0; }
-#line 3408 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3380 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 209: /* optional_default_arg_value: ':' L_FUNCTION_OPEN comma_expr ':' ')'  */
-#line 877 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 206: /* optional_default_arg_value: ':' L_FUNCTION_OPEN comma_expr ':' ')'  */
+#line 875 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                             { (yyval.node) = rule_default_arg_value((yyvsp[-2].node)); }
-#line 3414 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3386 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 210: /* local_name_list: new_local_def  */
-#line 883 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 207: /* local_name_list: new_local_def  */
+#line 881 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_local_name_list_single(&(yyval.decl), (yyvsp[0].node)); }
-#line 3420 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3392 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 211: /* local_name_list: new_local_def ',' local_name_list  */
-#line 885 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 208: /* local_name_list: new_local_def ',' local_name_list  */
+#line 883 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_local_name_list_multi(&(yyval.decl), (yyvsp[-2].node), &(yyvsp[0].decl)); }
-#line 3426 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3398 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 212: /* new_local_def: optional_star new_local_name  */
-#line 891 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 209: /* new_local_def: optional_star new_local_name  */
+#line 889 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.node) = rule_new_local_def((yyvsp[0].string), (yyvsp[-1].number)); }
-#line 3432 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3404 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 213: /* new_local_def: optional_star new_local_name L_ASSIGN expr  */
-#line 893 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 210: /* new_local_def: optional_star new_local_name L_ASSIGN expr  */
+#line 891 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.node) = rule_new_local_def_with_init((yyvsp[-2].string), (yyvsp[-3].number), (yyvsp[-1].number), (yyvsp[0].node)); }
-#line 3438 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3410 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 214: /* single_new_local_def: arg_type optional_star new_local_name  */
-#line 899 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 211: /* single_new_local_def: arg_type optional_star new_local_name  */
+#line 897 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_single_new_local_def(&(yyval.number), (yyvsp[-2].number) | (yyvsp[-1].number), (yyvsp[0].string)); }
-#line 3444 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3416 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 215: /* single_new_local_def_with_init: single_new_local_def L_ASSIGN expr  */
-#line 905 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 212: /* single_new_local_def_with_init: single_new_local_def L_ASSIGN expr  */
+#line 903 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { (yyval.node) = rule_single_new_local_def_with_init((yyvsp[-2].number), (yyvsp[-1].number), (yyvsp[0].node)); }
-#line 3450 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3422 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 218: /* new_name: optional_star identifier  */
-#line 921 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 215: /* new_name: optional_star identifier  */
+#line 919 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                          { rule_new_name((yyvsp[-1].number), (yyvsp[0].string)); }
-#line 3456 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3428 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 219: /* new_name: optional_star identifier L_ASSIGN expr  */
-#line 922 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 216: /* new_name: optional_star identifier L_ASSIGN expr  */
+#line 920 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                            { rule_new_name_with_init((yyvsp[-3].number), (yyvsp[-2].string), (yyvsp[-1].number), (yyvsp[0].node)); }
-#line 3462 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3434 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 220: /* lambda_return_type: L_BASIC_TYPE  */
-#line 933 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 217: /* lambda_return_type: L_BASIC_TYPE  */
+#line 931 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                 { rule_lambda_return_type(&(yyval.func_block), (yyvsp[0].number)); }
-#line 3468 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3440 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 222: /* functional_open: L_FUNCTION_OPEN efun_override  */
-#line 942 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 219: /* functional_open: L_FUNCTION_OPEN efun_override  */
+#line 940 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                                    { (yyval.number) = rule_functional_open((yyvsp[0].number)); }
-#line 3474 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3446 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 223: /* assoc_pair: expr ':' expr  */
-#line 952 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                 { rule_assoc_pair(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 3480 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 220: /* assoc_pair: expr ':' expr  */
+#line 950 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                             { rule_assoc_pair(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
+#line 3452 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 224: /* spread_expr: expr  */
-#line 957 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 221: /* spread_expr: expr  */
+#line 955 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                         { rule_spread_expr_normal(&(yyval.node), (yyvsp[0].node)); }
-#line 3486 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3458 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 225: /* spread_expr: expr L_DOT_DOT_DOT  */
-#line 958 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 222: /* spread_expr: expr L_DOT_DOT_DOT  */
+#line 956 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                         { rule_spread_expr_dots(&(yyval.node), (yyvsp[-1].node)); }
-#line 3492 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3464 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 226: /* arg_list: spread_expr  */
-#line 964 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 223: /* arg_list: spread_expr  */
+#line 962 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_arg_list_single(&(yyval.node), (yyvsp[0].node)); }
-#line 3498 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3470 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 227: /* arg_list: arg_list ',' spread_expr  */
-#line 966 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 224: /* arg_list: arg_list ',' spread_expr  */
+#line 964 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_arg_list_multi(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 3504 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3476 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 228: /* opt_arg_list: %empty  */
-#line 972 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 225: /* opt_arg_list: %empty  */
+#line 970 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                   { rule_opt_arg_list_empty(&(yyval.node)); }
-#line 3510 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3482 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 229: /* opt_arg_list: arg_list  */
-#line 973 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 226: /* opt_arg_list: arg_list  */
+#line 971 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                   { rule_opt_arg_list(&(yyval.node), (yyvsp[0].node)); }
-#line 3516 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3488 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 230: /* opt_arg_list: arg_list ','  */
-#line 974 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 227: /* opt_arg_list: arg_list ','  */
+#line 972 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                   { rule_opt_arg_list(&(yyval.node), (yyvsp[-1].node)); }
-#line 3522 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3494 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 231: /* pair_list: assoc_pair  */
-#line 980 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 228: /* pair_list: assoc_pair  */
+#line 978 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_pair_list_single(&(yyval.node), (yyvsp[0].node)); }
-#line 3528 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3500 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 232: /* pair_list: pair_list ',' assoc_pair  */
-#line 982 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 229: /* pair_list: pair_list ',' assoc_pair  */
+#line 980 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     { rule_pair_list_multi(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node)); }
-#line 3534 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3506 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 233: /* opt_pair_list: %empty  */
-#line 988 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 230: /* opt_pair_list: %empty  */
+#line 986 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                    { rule_opt_pair_list_empty(&(yyval.node)); }
-#line 3540 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3512 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 234: /* opt_pair_list: pair_list  */
-#line 989 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 231: /* opt_pair_list: pair_list  */
+#line 987 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                    { rule_opt_pair_list(&(yyval.node), (yyvsp[0].node)); }
-#line 3546 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3518 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 235: /* opt_pair_list: pair_list ','  */
-#line 990 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 232: /* opt_pair_list: pair_list ','  */
+#line 988 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                    { rule_opt_pair_list(&(yyval.node), (yyvsp[-1].node)); }
-#line 3552 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3524 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 236: /* lvalue_list: %empty  */
-#line 995 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 233: /* lvalue_list: %empty  */
+#line 993 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                             { (yyval.node) = rule_lvalue_list_empty(); }
-#line 3558 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3530 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 237: /* lvalue_list: ',' lvalue lvalue_list  */
-#line 996 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                            { (yyval.node) = rule_lvalue_list((yyvsp[-1].node), (yyvsp[0].node)); }
-#line 3564 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 234: /* lvalue_list: ',' lvalue lvalue_list  */
+#line 994 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                  { (yyval.node) = rule_lvalue_list((yyvsp[-1].node), (yyvsp[0].node)); }
+#line 3536 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 238: /* expr_or_block: block  */
-#line 1001 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 235: /* expr_or_block: block  */
+#line 999 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                          { (yyval.node) = rule_expr_or_block_block((yyvsp[0].decl)); }
-#line 3570 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3542 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 239: /* expr_or_block: '(' comma_expr ')'  */
-#line 1002 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 236: /* expr_or_block: '(' comma_expr ')'  */
+#line 1000 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                          { (yyval.node) = rule_expr_or_block_expr((yyvsp[-1].node)); }
-#line 3576 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3548 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 241: /* string: string_literal  */
-#line 1017 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 238: /* string: string_literal  */
+#line 1015 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                   { rule_string(&(yyval.node), (yyvsp[0].string)); }
-#line 3582 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3554 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 243: /* string_literal: string_literal L_STRING  */
-#line 1025 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { (yyval.string) = rule_string_literal_concat((yyvsp[-1].string), (yyvsp[0].string)); }
-#line 3588 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 240: /* string_literal: string_literal L_STRING  */
+#line 1023 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                   { (yyval.string) = rule_string_literal_concat((yyvsp[-1].string), (yyvsp[0].string)); }
+#line 3560 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 245: /* string_const: '(' string_const ')'  */
-#line 1032 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                   { (yyval.string) = (yyvsp[-1].string); }
-#line 3594 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 242: /* string_const: '(' string_const ')'  */
+#line 1030 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                        { (yyval.string) = (yyvsp[-1].string); }
+#line 3566 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 246: /* string_const: string_const '+' string_const  */
-#line 1033 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                   { (yyval.string) = rule_string_literal_concat((yyvsp[-2].string), (yyvsp[0].string)); }
-#line 3600 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+  case 243: /* string_const: string_const '+' string_const  */
+#line 1031 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                                { (yyval.string) = rule_string_literal_concat((yyvsp[-2].string), (yyvsp[0].string)); }
+#line 3572 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 247: /* number: L_NUMBER  */
-#line 1037 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 244: /* number: L_NUMBER  */
+#line 1035 "$REPO_ROOT$/src/compiler/internal/grammar.y"
             { rule_number(&(yyval.node), (yyvsp[0].number)); }
-#line 3606 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3578 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 248: /* real: L_REAL  */
-#line 1041 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 245: /* real: L_REAL  */
+#line 1039 "$REPO_ROOT$/src/compiler/internal/grammar.y"
           { rule_real(&(yyval.node), (yyvsp[0].real)); }
-#line 3612 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3584 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 249: /* constant: constant '|' constant  */
+  case 246: /* constant: constant '|' constant  */
+#line 1045 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                     { rule_constant_or(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3590 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 247: /* constant: constant '^' constant  */
+#line 1046 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+                                     { rule_constant_xor(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3596 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+    break;
+
+  case 248: /* constant: constant '&' constant  */
 #line 1047 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                           { rule_constant_or(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3618 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                     { rule_constant_and(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3602 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 250: /* constant: constant '^' constant  */
+  case 249: /* constant: constant L_EQ constant  */
 #line 1048 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                           { rule_constant_xor(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3624 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_eq(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3608 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 251: /* constant: constant '&' constant  */
+  case 250: /* constant: constant L_NE constant  */
 #line 1049 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                           { rule_constant_and(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3630 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_ne(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3614 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 252: /* constant: constant L_EQ constant  */
+  case 251: /* constant: constant L_ORDER constant  */
 #line 1050 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_eq(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3636 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                         { rule_constant_order(&(yyval.number), (yyvsp[-2].number), (yyvsp[-1].number), (yyvsp[0].number)); }
+#line 3620 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 253: /* constant: constant L_NE constant  */
+  case 252: /* constant: constant '<' constant  */
 #line 1051 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_ne(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3642 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_lt(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3626 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 254: /* constant: constant L_ORDER constant  */
+  case 253: /* constant: constant L_LSH constant  */
 #line 1052 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                               { rule_constant_order(&(yyval.number), (yyvsp[-2].number), (yyvsp[-1].number), (yyvsp[0].number)); }
-#line 3648 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_lsh(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3632 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 255: /* constant: constant '<' constant  */
+  case 254: /* constant: constant L_RSH constant  */
 #line 1053 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_lt(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3654 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_rsh(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3638 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 256: /* constant: constant L_LSH constant  */
+  case 255: /* constant: constant '+' constant  */
 #line 1054 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_lsh(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3660 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_add(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3644 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 257: /* constant: constant L_RSH constant  */
+  case 256: /* constant: constant '-' constant  */
 #line 1055 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_rsh(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3666 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_sub(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3650 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 258: /* constant: constant '+' constant  */
+  case 257: /* constant: constant '*' constant  */
 #line 1056 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_add(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3672 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_mul(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3656 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 259: /* constant: constant '-' constant  */
+  case 258: /* constant: constant '%' constant  */
 #line 1057 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_sub(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3678 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_mod(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3662 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 260: /* constant: constant '*' constant  */
+  case 259: /* constant: constant '/' constant  */
 #line 1058 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_mul(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3684 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                       { rule_constant_div(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
+#line 3668 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 261: /* constant: constant '%' constant  */
+  case 260: /* constant: '(' constant ')'  */
 #line 1059 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_mod(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3690 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+                                  { (yyval.number) = (yyvsp[-1].number); }
+#line 3674 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 262: /* constant: constant '/' constant  */
+  case 261: /* constant: L_NUMBER  */
 #line 1060 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { rule_constant_div(&(yyval.number), (yyvsp[-2].number), (yyvsp[0].number)); }
-#line 3696 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 263: /* constant: '(' constant ')'  */
-#line 1061 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                             { (yyval.number) = (yyvsp[-1].number); }
-#line 3702 "$REPO_ROOT$/build/src/grammar.autogen.cc"
-    break;
-
-  case 264: /* constant: L_NUMBER  */
-#line 1062 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                              { (yyval.number) = (yyvsp[0].number); }
-#line 3708 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3680 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 265: /* constant: '-' L_NUMBER  */
-#line 1063 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 262: /* constant: '-' L_NUMBER  */
+#line 1061 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                              { rule_constant_neg(&(yyval.number), (yyvsp[0].number)); }
-#line 3714 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3686 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 266: /* constant: L_NOT L_NUMBER  */
-#line 1064 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 263: /* constant: L_NOT L_NUMBER  */
+#line 1062 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                              { rule_constant_not(&(yyval.number), (yyvsp[0].number)); }
-#line 3720 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3692 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 267: /* constant: '~' L_NUMBER  */
-#line 1065 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+  case 264: /* constant: '~' L_NUMBER  */
+#line 1063 "$REPO_ROOT$/src/compiler/internal/grammar.y"
                              { rule_constant_compl(&(yyval.number), (yyvsp[0].number)); }
-#line 3726 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3698 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
 
-#line 3730 "$REPO_ROOT$/build/src/grammar.autogen.cc"
+#line 3702 "$REPO_ROOT$/build/src/grammar.autogen.cc"
 
         default: break;
       }
@@ -3961,5 +3933,5 @@ yyreturnlab:
   return yyresult;
 }
 
-#line 1068 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 1066 "$REPO_ROOT$/src/compiler/internal/grammar.y"
 

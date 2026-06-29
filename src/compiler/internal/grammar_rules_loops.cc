@@ -108,13 +108,14 @@ void rule_foreach_vars_double(decl_t *result, decl_t *var1, decl_t *var2) {
   }
 }
 
-void rule_foreach_pre(decl_t *vars, parse_node_t *expr, LPC_INT *saved_context) {
-  vars->node->v.expr = expr;
-  *saved_context = context;
+LPC_INT rule_foreach_open() {
+  LPC_INT saved = context;
   context = LOOP_CONTEXT | LOOP_FOREACH;
+  return saved;
 }
 
-void rule_foreach(decl_t *result, decl_t *vars, parse_node_t *stmt, LPC_INT saved_context) {
+void rule_foreach(decl_t *result, decl_t *vars, parse_node_t *expr, parse_node_t *stmt, LPC_INT saved_context) {
+  vars->node->v.expr = expr;
   result->num = vars->num;
   CREATE_STATEMENTS(result->node, vars->node, 0);
   CREATE_LOOP(result->node->r.expr, 2, stmt, 0, 0);
@@ -132,13 +133,8 @@ void rule_for_init_local(decl_t *result, parse_node_t *expr) {
   result->num = 1;
 }
 
-void rule_for_pre(decl_t *first, LPC_INT *saved_context) {
-  first->node = pop_value(first->node);
-  *saved_context = context;
-  context = LOOP_CONTEXT;
-}
-
 void rule_for(decl_t *result, decl_t *first, parse_node_t *cond, parse_node_t *incr, parse_node_t *stmt, LPC_INT saved_context) {
+  first->node = pop_value(first->node);
   result->num = first->num;
   incr = pop_value(incr);
   if (incr && IS_NODE(incr, NODE_UNARY_OP, F_INC)

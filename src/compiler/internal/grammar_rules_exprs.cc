@@ -524,10 +524,11 @@ void rule_primary_expr_identifier(parse_node_t **result, char *name) {
   scratch_free(name);
 }
 
-void rule_dollar_open(function_context_t **saved_context) {
-  *saved_context = current_function_context;
+function_context_t *rule_dollar_open() {
+  function_context_t *saved = current_function_context;
   if (current_function_context)
     current_function_context = current_function_context->parent;
+  return saved;
 }
 
 void rule_primary_expr_dollar_expr(parse_node_t **result, function_context_t *saved_context, parse_node_t *expr) {

@@ -23,30 +23,30 @@ void rule_switch_pre(LPC_INT *saved_context, LPC_INT *saved_cases_size) {
 }
 
 void rule_switch(parse_node_t **result, parse_node_t *expr, decl_t *local_decls, parse_node_t *case_node, parse_node_t *switch_block_node, LPC_INT saved_context, LPC_INT saved_cases_size) {
-  parse_node_t *node1, *node2;
+  parse_node_t *cases_list, *switch_node;
 
   if (switch_block_node) {
-    CREATE_STATEMENTS(node1, case_node, switch_block_node);
+    CREATE_STATEMENTS(cases_list, case_node, switch_block_node);
   } else {
-    node1 = case_node;
+    cases_list = case_node;
   }
 
   if (context & SWITCH_STRINGS) {
-    NODE_NO_LINE(node2, NODE_SWITCH_STRINGS);
+    NODE_NO_LINE(switch_node, NODE_SWITCH_STRINGS);
   } else if (context & SWITCH_RANGES) {
-    NODE_NO_LINE(node2, NODE_SWITCH_RANGES);
+    NODE_NO_LINE(switch_node, NODE_SWITCH_RANGES);
   } else if ((context & SWITCH_NUMBERS) || (context & SWITCH_NOT_EMPTY)) {
-    NODE_NO_LINE(node2, NODE_SWITCH_NUMBERS);
+    NODE_NO_LINE(switch_node, NODE_SWITCH_NUMBERS);
   } else {
-    NODE_NO_LINE(node2, NODE_SWITCH_NUMBERS);
+    NODE_NO_LINE(switch_node, NODE_SWITCH_NUMBERS);
     yyerror("need case statements in switch/case, not just default:");
   }
 
-  node2->l.expr = expr;
-  node2->r.expr = node1;
-  prepare_cases(node2, saved_cases_size);
+  switch_node->l.expr = expr;
+  switch_node->r.expr = cases_list;
+  prepare_cases(switch_node, saved_cases_size);
   context = saved_context;
-  *result = node2;
+  *result = switch_node;
   pop_n_locals(local_decls->num);
 }
 

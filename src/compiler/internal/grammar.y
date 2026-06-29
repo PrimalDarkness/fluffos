@@ -4,6 +4,7 @@
 %define parse.error detailed
 %define parse.assert true
 %define parse.lac full
+%expect 2
 
 %start all
 
@@ -41,22 +42,25 @@ int yyparse(void);
  */
 
 /* Literals */
-%token L_STRING L_NUMBER L_REAL
+%token <string> L_STRING
+%token <number> L_NUMBER
+%token <real>   L_REAL
 
 /* Type keywords */
-%token L_BASIC_TYPE L_TYPE_MODIFIER
+%token <number> L_BASIC_TYPE L_TYPE_MODIFIER
 
 /* Names: L_DEFINED_NAME is already in the symbol table; L_IDENTIFIER is new */
-%token L_DEFINED_NAME L_IDENTIFIER
+%token <ihe> L_DEFINED_NAME
+%token <string> L_IDENTIFIER
 
 /* efun:: prefix for bypassing simul-efun overrides */
-%token L_EFUN
+%token <string> L_EFUN
 
 /* Postfix / prefix increment-decrement */
 %token L_INC L_DEC
 
 /* Compound assignment:  +=  -=  |=  ... */
-%token L_ASSIGN
+%token <number> L_ASSIGN
 
 /* Logical operators */
 %token L_LAND L_LOR
@@ -68,7 +72,7 @@ int yyparse(void);
 %token L_LSH L_RSH
 
 /* Relational operators  >  >=  <=  (< is a literal character) */
-%token L_ORDER
+%token <number> L_ORDER
 
 /* Logical not:  ! */
 %token L_NOT
@@ -84,7 +88,8 @@ int yyparse(void);
 %token L_ARROW L_DOT L_INHERIT L_COLON_COLON
 
 /* Compound literal openers:  ({  ([  (:  (: with new-syntax */
-%token L_ARRAY_OPEN L_MAPPING_OPEN L_FUNCTION_OPEN L_NEW_FUNCTION_OPEN
+%token L_ARRAY_OPEN L_MAPPING_OPEN L_FUNCTION_OPEN
+%token <number> L_NEW_FUNCTION_OPEN
 
 /* Built-in special forms */
 %token L_SSCANF L_CATCH
@@ -92,7 +97,7 @@ int yyparse(void);
 %token L_REF
 %token L_PARSE_COMMAND L_TIME_EXPRESSION
 %token L_CLASS L_NEW
-%token L_PARAMETER   /* anonymous-function parameter placeholder: $1, $2, ... */
+%token <number> L_PARAMETER   /* anonymous-function parameter placeholder: $1, $2, ... */
 
 /* Debug-only introspection token (compiled out in release) */
 %token L_TREE
@@ -105,10 +110,10 @@ int yyparse(void);
  * Mirrors C's table with LPC extensions (?? nullish coalescing).
  * =========================================================================
  */
-%nonassoc LOWER_THAN_ELSE   /* resolves the dangling-else shift/reduce conflict */
-%nonassoc L_ELSE
+%precedence LOWER_THAN_ELSE   /* resolves the dangling-else shift/reduce conflict */
+%precedence L_ELSE
 
-%right L_ASSIGN               /* =  +=  -=  *=  /=  %=  &=  |=  ^=  <<=  >>= */
+%precedence L_ASSIGN          /* =  +=  -=  *=  /=  %=  &=  |=  ^=  <<=  >>= */
 %right '?'                    /* ternary  a ? b : c */
 %left L_QUESTION_QUESTION     /* nullish coalescing  a ?? b */
 %left L_LOR                   /* || */
@@ -121,8 +126,8 @@ int yyparse(void);
 %left L_LSH L_RSH             /* <<  >> */
 %left '+' '-'
 %left '*' '%' '/'
-%right L_NOT '~'              /* !  ~  (unary prefix) */
-%nonassoc L_INC L_DEC         /* ++  --  (prefix and postfix handled in rules) */
+%precedence L_NOT '~'         /* !  ~  (unary prefix) */
+
 
 /* =========================================================================
  * Semantic value union
@@ -159,25 +164,22 @@ int yyparse(void);
  * =========================================================================
  */
 
-%type <number> efun_override L_ASSIGN L_ORDER
-%type <number> L_PARAMETER single_new_local_def
-%type <number> L_NUMBER
+%type <number> efun_override
+%type <number> single_new_local_def
 %type <number> constant
-%type <real>   L_REAL
-%type <string> L_STRING string_const string_literal
+%type <string> string_const string_literal
 %type <argument> argument_list argument
-%type <ihe> L_DEFINED_NAME
 %type <number> type optional_star type_modifier_list
-%type <number> opt_basic_type L_TYPE_MODIFIER L_BASIC_TYPE basic_type atomic_type
+%type <number> opt_basic_type basic_type atomic_type
 %type <number> cast arg_type opt_atomic_type param_decl
-%type <number> L_NEW_FUNCTION_OPEN functional_open
-%type <string> L_IDENTIFIER L_EFUN function_name identifier new_local_name
+%type <number> functional_open
+%type <string> function_name identifier new_local_name
 %type <node> optional_default_arg_value
 %type <node> number real string expr comma_expr for_expr sscanf catch
 %type <node> parse_command time_expression opt_arg_list arg_list opt_pair_list
 %type <node> pair_list assoc_pair primary_expr lvalue function_call lvalue_list
-%type <node> new_local_def statement while cond do switch case
-%type <node> return optional_else_part block_or_semi
+%type <node> new_local_def statement stmt_while stmt_cond stmt_do stmt_switch case
+%type <node> stmt_return optional_else_part block_or_semi
 %type <node> case_label switch_block
 %type <node> spread_expr expr_or_block
 %type <node> single_new_local_def_with_init
@@ -185,15 +187,27 @@ int yyparse(void);
 %type <node> program modifier_change inheritance type_decl
 %type <node> tree
 %type <decl> local_declarations local_name_list block
-%type <decl> foreach_var foreach_vars for_init foreach for
-%type <decl> local_declaration_statement block_statements
+%type <decl> foreach_var foreach_vars for_init stmt_foreach stmt_for
+%type <decl> local_declaration_statement statements
 %type <class_header> class_header
 %type <switch_header> switch_header
 %type <call_open> call_open
 %type <number> local_decl_header local_decl_statement_header
 %type <func_block> lambda_return_type
+%type <number> loop_start foreach_start block_start special_context_start
+%type <contextp> dollar_start
 
 %%
+
+/* =========================================================================
+ * 0. Named helper rules for mid-rule action type safety
+ * =========================================================================
+ */
+loop_start: %empty { $$ = rule_loop_open(); };
+foreach_start: %empty { $$ = rule_foreach_open(); };
+block_start: %empty { $$ = rule_block_open(); };
+special_context_start: %empty { $$ = rule_special_context_open(); };
+dollar_start: %empty { $$ = rule_dollar_open(); };
 
 /* =========================================================================
  * 1. Entry point and top-level structure
@@ -202,13 +216,13 @@ int yyparse(void);
 
 /* The entire compilation unit. */
 all:
-  program  { rule_program($1); }
+  program  { rule_program($program); }
 ;
 
 /* A sequence of top-level definitions, separated by optional stray semicolons. */
 program:
-  program def opt_semicolon  { rule_program_append(&$$, $1, $2); }
-  | %empty                   { $$ = 0; }
+  program[prog] def opt_semicolon  { rule_program_append(&$$, $prog, $def); }
+  | %empty                         { $$ = 0; }
 ;
 
 /* A stray ';' after a top-level definition is legal; warn, don't error. */
@@ -226,7 +240,7 @@ opt_semicolon:
  */
 def:
   function
-  | type name_list ';'  { rule_def_global_var($1); $$ = 0; }
+  | type name_list ';'  { rule_def_global_var($type); $$ = 0; }
   | inheritance
   | type_decl
   | modifier_change
@@ -245,17 +259,17 @@ def:
  *   9: block_or_semi                        -- the body (or ';' prototype)
  */
 function:
-  type optional_star identifier
-    { $<number>$ = rule_func_type($1, $2, $3); }
+  type optional_star identifier[id]
+    { $<number>$ = rule_func_type($type, $optional_star, $id); } [f_type]
   '(' argument ')'
-    { $<number>$ = rule_func_proto($<number>4, $2, &$3, $6); }
+    { $<number>$ = rule_func_proto($<number>f_type, $optional_star, &$id, $argument); } [f_proto]
   block_or_semi
-    { rule_func(&$$, $<number>4, $2, $3, $6, &$<number>8, &$<node>9); }
+    { rule_func(&$$, $<number>f_type, $optional_star, $id, $argument, &$<number>f_proto, &$block_or_semi); }
 ;
 
 /* The body of a function: a {block} or ';' for forward prototypes. */
 block_or_semi:
-  block   { $$ = rule_block_or_semi($1.node); }
+  block   { $$ = rule_block_or_semi($block.node); }
   | ';'   { $$ = 0; }
   | error { $$ = 0; }
 ;
@@ -267,76 +281,66 @@ block_or_semi:
 
 /* A statement: expression, control flow, compound form, or jump. */
 statement:
-  comma_expr ';'    { $$ = rule_statement_expr($1); }
-  | cond
-  | while
-  | do
-  | for             { $$ = rule_statement_compound_stmt($1); }
-  | foreach         { $$ = rule_statement_compound_stmt($1); }
-  | switch
-  | return
-  | block           { $$ = rule_statement_compound_stmt($1); }
-  | ';'             { $$ = 0; }
-  | L_BREAK    ';'  { $$ = rule_statement_break(); }
-  | L_CONTINUE ';'  { $$ = rule_statement_continue(); }
+  comma_expr ';'         { $$ = rule_statement_expr($comma_expr); }
+  | stmt_cond
+  | stmt_while
+  | stmt_do
+  | stmt_for             { $$ = rule_statement_compound_stmt($stmt_for); }
+  | stmt_foreach         { $$ = rule_statement_compound_stmt($stmt_foreach); }
+  | stmt_switch
+  | stmt_return
+  | block                { $$ = rule_statement_compound_stmt($block); }
+  | ';'                  { $$ = 0; }
+  | L_BREAK    ';'       { $$ = rule_statement_break(); }
+  | L_CONTINUE ';'       { $$ = rule_statement_continue(); }
 ;
 
 
 /* return;  or  return expr; */
-return:
+stmt_return:
   L_RETURN ';'               { rule_return_void(&$$); }
-  | L_RETURN comma_expr ';'  { rule_return_expr(&$$, $2); }
+  | L_RETURN comma_expr ';'  { rule_return_expr(&$$, $comma_expr); }
 ;
 
 /* if-else.  Dangling-else resolved by LOWER_THAN_ELSE / L_ELSE precedence. */
-cond:
+stmt_cond:
   L_IF '(' comma_expr ')' statement optional_else_part
-    { rule_cond(&$$, $3, $5, $6); }
+    { rule_cond(&$$, $comma_expr, $statement, $optional_else_part); }
 ;
 
 optional_else_part:
   %empty %prec LOWER_THAN_ELSE  { $$ = 0; }
-  | L_ELSE statement             { $$ = $2; }
+  | L_ELSE statement             { $$ = $statement; }
 ;
 
-/* while loop.  Position 5 is the mid-rule action that saves context and
- * enters LOOP_CONTEXT; position 6 is the statement body. */
-while:
-  L_WHILE '(' comma_expr ')'
-    { $<number>$ = rule_loop_open(); }
-  statement
-    { rule_while(&$$, $3, $6, $<number>5); }
+/* while loop. */
+stmt_while:
+  L_WHILE '(' comma_expr ')' loop_start statement
+    { rule_while(&$$, $comma_expr, $statement, $loop_start); }
 ;
 
-/* do-while loop.  Position 2 is the mid-rule action that saves context. */
-do:
-  L_DO { $<number>$ = rule_loop_open(); }
-  statement L_WHILE '(' comma_expr ')' ';'
-    { rule_do(&$$, $3, $6, $<number>2); }
+/* do-while loop. */
+stmt_do:
+  L_DO loop_start statement L_WHILE '(' comma_expr ')' ';'
+    { rule_do(&$$, $statement, $comma_expr, $loop_start); }
 ;
 
-/* for loop.  Position 9 is the mid-rule; rule_for_pre sets LOOP_CONTEXT
- * internally and writes the saved context to its second argument. */
-for:
-  L_FOR '(' for_init ';' for_expr ';' for_expr ')'
-    { rule_for_pre(&$<decl>3, &$<number>$); }
-  statement
-    { rule_for(&$$, &$<decl>3, $5, $7, $10, $<number>9); }
+/* for loop. */
+stmt_for:
+  L_FOR '(' for_init ';' for_expr[cond] ';' for_expr[incr] ')' loop_start statement
+    { rule_for(&$$, &$for_init, $cond, $incr, $statement, $loop_start); }
 ;
 
-/* foreach loop.  Position 7 is the mid-rule; rule_foreach_pre sets
- * LOOP_CONTEXT internally and writes the saved context to its third arg. */
-foreach:
-  L_FOREACH '(' foreach_vars L_IN expr ')'
-    { rule_foreach_pre(&$<decl>3, $5, &$<number>$); }
-  statement
-    { rule_foreach(&$$, &$<decl>3, $8, $<number>7); }
+/* foreach loop. */
+stmt_foreach:
+  L_FOREACH '(' foreach_vars L_IN expr ')' foreach_start statement
+    { rule_foreach(&$$, &$foreach_vars, $expr, $statement, $foreach_start); }
 ;
 
 /* switch.  Local declarations before the first case are allowed (C89-style). */
-switch:
+stmt_switch:
   switch_header '{' local_declarations case switch_block '}'
-    { rule_switch(&$$, $1.expr, &$3, $4, $5, $1.saved_context, $1.saved_cases_size); }
+    { rule_switch(&$$, $switch_header.expr, &$local_declarations, $case, $switch_block, $switch_header.saved_context, $switch_header.saved_cases_size); }
 ;
 
 /* =========================================================================
@@ -347,43 +351,42 @@ switch:
 /* A brace-enclosed block.  Position 2 is the mid-rule that saves the
  * current local-variable count so it can be restored when the block exits. */
 block:
-  '{' { $<number>$ = rule_block_open(); }
-  block_statements '}'
-    { rule_block(&$$, $3.node, $<number>2); }
+  '{' block_start statements '}'
+    { rule_block(&$$, $statements.node, $block_start); }
 ;
 
 /* Sequence of statements and interleaved local declarations inside a block. */
-block_statements:
+statements:
   %empty
     { rule_block_statements_empty(&$$); }
-  | statement block_statements
-    { rule_block_statements_stmt(&$$, $1, &$2); }
-  | local_declaration_statement block_statements
-    { rule_block_statements_decl(&$$, &$1, &$2); }
-  | error ';' block_statements
-    { rule_block_statements_error(&$$, &$3); }
+  | statement statements[stmts]
+    { rule_block_statements_stmt(&$$, $statement, &$stmts); }
+  | local_declaration_statement statements[stmts]
+    { rule_block_statements_decl(&$$, &$local_declaration_statement, &$stmts); }
+  | error ';' statements[stmts]
+    { rule_block_statements_error(&$$, &$stmts); }
 ;
 
 /* A typed local variable declaration used as a statement. */
 local_decl_statement_header:
-  basic_type  { rule_local_declaration_statement_set_type($1); $$ = $1; }
+  basic_type  { rule_local_declaration_statement_set_type($basic_type); $$ = $basic_type; }
 ;
 
 local_declaration_statement:
   local_decl_statement_header local_name_list ';'
-    { rule_local_declaration_statement(&$$, &$2); }
+    { rule_local_declaration_statement(&$$, &$local_name_list); }
 ;
 
 /* Local declarations before the first case label in a switch body. */
 local_decl_header:
-  basic_type  { rule_local_declarations_set_type($1); $$ = $1; }
+  basic_type  { rule_local_declarations_set_type($basic_type); $$ = $basic_type; }
 ;
 
 local_declarations:
   %empty
     { $$.node = 0; $$.num = 0; }
-  | local_declarations local_decl_header local_name_list ';'
-    { rule_local_declarations(&$$, &$1, &$3); }
+  | local_declarations[decls] local_decl_header local_name_list ';'
+    { rule_local_declarations(&$$, &$decls, &$local_name_list); }
 ;
 
 /* =========================================================================
@@ -401,47 +404,47 @@ local_declarations:
 
 /* The sequence (comma) operator. */
 comma_expr:
-  expr                    { $$ = $1; }
-  | comma_expr ',' expr   { rule_comma_expr(&$$, $1, $3); }
+  expr
+  | comma_expr[list] ',' expr   { rule_comma_expr(&$$, $list, $expr); }
 ;
 
 expr:
-  ref lvalue                          { rule_expr_ref(&$$, $2); }
-  | lvalue L_ASSIGN expr              { rule_expr_assign(&$$, $1, $2, $3); }
-  | error L_ASSIGN expr               { rule_expr_assign_error(&$$, $3); }
+  ref lvalue                          { rule_expr_ref(&$$, $lvalue); }
+  | lvalue L_ASSIGN expr[val]         { rule_expr_assign(&$$, $lvalue, $L_ASSIGN, $val); }
+  | error L_ASSIGN expr[val]          { rule_expr_assign_error(&$$, $val); }
 
-  | expr '?' expr ':' expr %prec '?'  { rule_expr_ternary(&$$, $1, $3, $5); }
-  | expr L_QUESTION_QUESTION expr     { rule_expr_nullish(&$$, $1, $3); }
-  | expr L_LOR  expr                  { rule_expr_lor(&$$, $1, $3); }
-  | expr L_LAND expr                  { rule_expr_land(&$$, $1, $3); }
+  | expr[cond] '?' expr[then_b] ':' expr[else_b] %prec '?'  { rule_expr_ternary(&$$, $cond, $then_b, $else_b); }
+  | expr[lhs] L_QUESTION_QUESTION expr[rhs]     { rule_expr_nullish(&$$, $lhs, $rhs); }
+  | expr[lhs] L_LOR  expr[rhs]                  { rule_expr_lor(&$$, $lhs, $rhs); }
+  | expr[lhs] L_LAND expr[rhs]                  { rule_expr_land(&$$, $lhs, $rhs); }
 
-  | expr '|' expr   { rule_expr_or(&$$, $1, $3); }
-  | expr '^' expr   { rule_expr_xor(&$$, $1, $3); }
-  | expr '&' expr   { rule_expr_and(&$$, $1, $3); }
+  | expr[lhs] '|' expr[rhs]   { rule_expr_or(&$$, $lhs, $rhs); }
+  | expr[lhs] '^' expr[rhs]   { rule_expr_xor(&$$, $lhs, $rhs); }
+  | expr[lhs] '&' expr[rhs]   { rule_expr_and(&$$, $lhs, $rhs); }
 
-  | expr L_EQ    expr   { rule_expr_eq(&$$, $1, $3); }
-  | expr L_NE    expr   { rule_expr_ne(&$$, $1, $3); }
-  | expr L_ORDER expr   { rule_expr_order(&$$, $1, $2, $3); }
-  | expr '<'     expr   { rule_expr_lt(&$$, $1, $3); }
+  | expr[lhs] L_EQ    expr[rhs]   { rule_expr_eq(&$$, $lhs, $rhs); }
+  | expr[lhs] L_NE    expr[rhs]   { rule_expr_ne(&$$, $lhs, $rhs); }
+  | expr[lhs] L_ORDER expr[rhs]   { rule_expr_order(&$$, $lhs, $L_ORDER, $rhs); }
+  | expr[lhs] '<'     expr[rhs]   { rule_expr_lt(&$$, $lhs, $rhs); }
 
-  | expr L_LSH expr  { rule_expr_lsh(&$$, $1, $3); }
-  | expr L_RSH expr  { rule_expr_rsh(&$$, $1, $3); }
+  | expr[lhs] L_LSH expr[rhs]  { rule_expr_lsh(&$$, $lhs, $rhs); }
+  | expr[lhs] L_RSH expr[rhs]  { rule_expr_rsh(&$$, $lhs, $rhs); }
 
-  | expr '+' expr  { rule_expr_add(&$$, $1, $3); }
-  | expr '-' expr  { rule_expr_sub(&$$, $1, $3); }
-  | expr '*' expr  { rule_expr_mul(&$$, $1, $3); }
-  | expr '%' expr  { rule_expr_mod(&$$, $1, $3); }
-  | expr '/' expr  { rule_expr_div(&$$, $1, $3); }
+  | expr[lhs] '+' expr[rhs]  { rule_expr_add(&$$, $lhs, $rhs); }
+  | expr[lhs] '-' expr[rhs]  { rule_expr_sub(&$$, $lhs, $rhs); }
+  | expr[lhs] '*' expr[rhs]  { rule_expr_mul(&$$, $lhs, $rhs); }
+  | expr[lhs] '%' expr[rhs]  { rule_expr_mod(&$$, $lhs, $rhs); }
+  | expr[lhs] '/' expr[rhs]  { rule_expr_div(&$$, $lhs, $rhs); }
 
-  | cast expr  %prec L_NOT     { rule_expr_cast(&$$, $1, $2); }
-  | L_INC lvalue  %prec L_NOT  { rule_expr_pre_inc(&$$, $2); }
-  | L_DEC lvalue  %prec L_NOT  { rule_expr_pre_dec(&$$, $2); }
-  | L_NOT expr                 { rule_expr_not(&$$, $2); }
-  | '~'   expr                 { rule_expr_compl(&$$, $2); }
-  | '-'   expr  %prec L_NOT    { rule_expr_neg(&$$, $2); }
+  | cast expr[val]  %prec L_NOT     { rule_expr_cast(&$$, $cast, $val); }
+  | L_INC lvalue  %prec L_NOT  { rule_expr_pre_inc(&$$, $lvalue); }
+  | L_DEC lvalue  %prec L_NOT  { rule_expr_pre_dec(&$$, $lvalue); }
+  | L_NOT expr[val]                 { rule_expr_not(&$$, $val); }
+  | '~'   expr[val]                 { rule_expr_compl(&$$, $val); }
+  | '-'   expr[val]  %prec L_NOT    { rule_expr_neg(&$$, $val); }
 
-  | lvalue L_INC  { rule_expr_post_inc(&$$, $1); }
-  | lvalue L_DEC  { rule_expr_post_dec(&$$, $1); }
+  | lvalue L_INC  { rule_expr_post_inc(&$$, $lvalue); }
+  | lvalue L_DEC  { rule_expr_post_dec(&$$, $lvalue); }
 
   | primary_expr
   | sscanf
@@ -453,7 +456,7 @@ expr:
 
 /* lvalue: syntactically a primary_expr, verified to be an assignable location. */
 lvalue:
-  primary_expr  { $$ = rule_lvalue($1); }
+  primary_expr  { $$ = rule_lvalue($primary_expr); }
 ;
 
 /* =========================================================================
@@ -463,68 +466,67 @@ lvalue:
 
 primary_expr:
   function_call
-  | L_DEFINED_NAME                   { rule_primary_expr_defined_name(&$$, $1); }
-  | L_IDENTIFIER                     { rule_primary_expr_identifier(&$$, $1); }
-  | L_PARAMETER                      { rule_primary_expr_parameter(&$$, $1); }
+  | L_DEFINED_NAME                   { rule_primary_expr_defined_name(&$$, $L_DEFINED_NAME); }
+  | L_IDENTIFIER                     { rule_primary_expr_identifier(&$$, $L_IDENTIFIER); }
+  | L_PARAMETER                      { rule_primary_expr_parameter(&$$, $L_PARAMETER); }
   | string
-  | '(' comma_expr ')'               { $$ = $2; }
+  | '(' comma_expr ')'               { $$ = $comma_expr; }
   | catch
   | tree
 
-  /* Dollar-expression: $(expr) -- evaluates expr in the enclosing context.
-   * Position 3 is the mid-rule action that saves the current function context. */
-  | '$' '(' { rule_dollar_open(&$<contextp>$); } comma_expr ')'
-    { rule_primary_expr_dollar_expr(&$$, $<contextp>3, $4); }
+  /* Dollar-expression: $(expr) -- evaluates expr in the enclosing context. */
+  | '$' '(' dollar_start comma_expr ')'
+    { rule_primary_expr_dollar_expr(&$$, $dollar_start, $comma_expr); }
 
   /* Member access */
-  | primary_expr L_ARROW identifier   { rule_primary_expr_member_arrow(&$$, $1, $3); }
-  | primary_expr L_DOT   identifier   { rule_primary_expr_member_dot(&$$, $1, $3); }
+  | primary_expr[expr_node] L_ARROW identifier   { rule_primary_expr_member_arrow(&$$, $expr_node, $identifier); }
+  | primary_expr[expr_node] L_DOT   identifier   { rule_primary_expr_member_dot(&$$, $expr_node, $identifier); }
 
   /* Subscript and slice indexing -- eight range forms combining forward (n)
    * and reverse-from-end (<n) endpoints, plus open-ended variants. */
-  | primary_expr '[' comma_expr ']'
-    { rule_primary_expr_index(&$$, $1, $3); }
-  | primary_expr '[' '<' comma_expr ']'
-    { rule_primary_expr_index_r(&$$, $1, $4); }
-  | primary_expr '[' comma_expr L_RANGE comma_expr ']'
-    { rule_primary_expr_range_nn(&$$, $1, $3, $5); }
-  | primary_expr '[' '<' comma_expr L_RANGE comma_expr ']'
-    { rule_primary_expr_range_rn(&$$, $1, $4, $6); }
-  | primary_expr '[' '<' comma_expr L_RANGE '<' comma_expr ']'
-    { rule_primary_expr_range_rr(&$$, $1, $4, $7); }
-  | primary_expr '[' comma_expr L_RANGE '<' comma_expr ']'
-    { rule_primary_expr_range_nr(&$$, $1, $3, $6); }
-  | primary_expr '[' comma_expr L_RANGE ']'
-    { rule_primary_expr_range_ne(&$$, $1, $3); }
-  | primary_expr '[' '<' comma_expr L_RANGE ']'
-    { rule_primary_expr_range_re(&$$, $1, $4); }
-  | primary_expr '[' L_RANGE '<' comma_expr ']'
-    { rule_primary_expr_range_nr(&$$, $1, 0, $5); }
+  | primary_expr[expr_node] '[' comma_expr ']'
+    { rule_primary_expr_index(&$$, $expr_node, $comma_expr); }
+  | primary_expr[expr_node] '[' '<' comma_expr ']'
+    { rule_primary_expr_index_r(&$$, $expr_node, $comma_expr); }
+  | primary_expr[expr_node] '[' comma_expr[start] L_RANGE comma_expr[end] ']'
+    { rule_primary_expr_range_nn(&$$, $expr_node, $start, $end); }
+  | primary_expr[expr_node] '[' '<' comma_expr[start] L_RANGE comma_expr[end] ']'
+    { rule_primary_expr_range_rn(&$$, $expr_node, $start, $end); }
+  | primary_expr[expr_node] '[' '<' comma_expr[start] L_RANGE '<' comma_expr[end] ']'
+    { rule_primary_expr_range_rr(&$$, $expr_node, $start, $end); }
+  | primary_expr[expr_node] '[' comma_expr[start] L_RANGE '<' comma_expr[end] ']'
+    { rule_primary_expr_range_nr(&$$, $expr_node, $start, $end); }
+  | primary_expr[expr_node] '[' comma_expr[start] L_RANGE ']'
+    { rule_primary_expr_range_ne(&$$, $expr_node, $start); }
+  | primary_expr[expr_node] '[' '<' comma_expr[start] L_RANGE ']'
+    { rule_primary_expr_range_re(&$$, $expr_node, $start); }
+  | primary_expr[expr_node] '[' L_RANGE '<' comma_expr[end] ']'
+    { rule_primary_expr_range_nr(&$$, $expr_node, 0, $end); }
   /* Two extra alternatives to avoid a reduce/reduce conflict on ':': */
-  | primary_expr '[' '<' comma_expr L_RANGE '<' expr ']'
-    { rule_primary_expr_range_rr(&$$, $1, $4, $7); }
-  | primary_expr '[' '<' comma_expr L_RANGE expr ']'
-    { rule_primary_expr_range_rn(&$$, $1, $4, $6); }
+  | primary_expr[expr_node] '[' '<' comma_expr[start] L_RANGE '<' expr[end] ']'
+    { rule_primary_expr_range_rr(&$$, $expr_node, $start, $end); }
+  | primary_expr[expr_node] '[' '<' comma_expr[start] L_RANGE expr[end] ']'
+    { rule_primary_expr_range_rn(&$$, $expr_node, $start, $end); }
 
   /* Anonymous function / lambda:  int (int x) { return x + 1; }
    * lambda_return_type is at position 1, argument at 3, block at 5. */
   | lambda_return_type '(' argument ')' block
-    { rule_primary_expr_anon_func(&$$, &$<func_block>1, &$<argument>3, &$<decl>5); }
+    { rule_primary_expr_anon_func(&$$, &$lambda_return_type, &$argument, &$block); }
 
   /* First-class function constructors:
    *   (:)               -- zero-arg functional
    *   (: , a, b :)      -- functional with bound arguments
    *   (: expr :)        -- expression wrapped as a functional */
   | functional_open ':' ')'
-    { rule_primary_expr_functional_1(&$$, $1); }
+    { rule_primary_expr_functional_1(&$$, $functional_open); }
   | functional_open ',' arg_list ':' ')'
-    { rule_primary_expr_functional_2(&$$, $1, $3); }
+    { rule_primary_expr_functional_2(&$$, $functional_open, $arg_list); }
   | L_FUNCTION_OPEN comma_expr ':' ')'
-    { rule_primary_expr_functional_3(&$$, $2); }
+    { rule_primary_expr_functional_3(&$$, $comma_expr); }
 
   /* Compound literals */
-  | L_MAPPING_OPEN opt_pair_list ']' ')'   { rule_primary_expr_mapping(&$$, $2); }
-  | L_ARRAY_OPEN opt_arg_list '}' ')'      { rule_primary_expr_array(&$$, $2); }
+  | L_MAPPING_OPEN opt_pair_list ']' ')'   { rule_primary_expr_mapping(&$$, $opt_pair_list); }
+  | L_ARRAY_OPEN opt_arg_list '}' ')'      { rule_primary_expr_array(&$$, $opt_arg_list); }
 ;
 
 /* =========================================================================
@@ -548,23 +550,23 @@ call_open:
  */
 function_call:
   efun_override call_open opt_arg_list ')'
-    { rule_function_call_efun(&$$, $1, $3, $2.saved_context, $2.saved_refs); }
+    { rule_function_call_efun(&$$, $efun_override, $opt_arg_list, $call_open.saved_context, $call_open.saved_refs); }
   | L_NEW call_open opt_arg_list ')'
-    { rule_function_call_new(&$$, $3, $2.saved_context, $2.saved_refs); }
+    { rule_function_call_new(&$$, $opt_arg_list, $call_open.saved_context, $call_open.saved_refs); }
   | L_NEW '(' L_CLASS L_DEFINED_NAME opt_class_init ')'
-    { rule_function_call_new_class(&$$, $4, $5); }
+    { rule_function_call_new_class(&$$, $L_DEFINED_NAME, $opt_class_init); }
   | L_NEW '(' L_CLASS L_IDENTIFIER opt_class_init ')'
-    { rule_function_call_new_class_undef(&$$, $4, $5); }
+    { rule_function_call_new_class_undef(&$$, $L_IDENTIFIER, $opt_class_init); }
   | L_DEFINED_NAME call_open opt_arg_list ')'
-    { rule_function_call_defined_name(&$$, $1, $3, $2.saved_context, $2.saved_refs); }
+    { rule_function_call_defined_name(&$$, $L_DEFINED_NAME, $opt_arg_list, $call_open.saved_context, $call_open.saved_refs); }
   | function_name call_open opt_arg_list ')'
-    { rule_function_call_name(&$$, $1, $3, $2.saved_context, $2.saved_refs); }
+    { rule_function_call_name(&$$, $function_name, $opt_arg_list, $call_open.saved_context, $call_open.saved_refs); }
   | primary_expr '[' comma_expr ']' call_open opt_arg_list ')'
-    { rule_function_call_indexed(&$$, $1, $3, $6, $5.saved_context, $5.saved_refs); }
+    { rule_function_call_indexed(&$$, $primary_expr, $comma_expr, $opt_arg_list, $call_open.saved_context, $call_open.saved_refs); }
   | primary_expr L_ARROW identifier call_open opt_arg_list ')'
-    { rule_function_call_arrow(&$$, $1, $3, $5, $4.saved_context, $4.saved_refs); }
+    { rule_function_call_arrow(&$$, $primary_expr, $identifier, $opt_arg_list, $call_open.saved_context, $call_open.saved_refs); }
   | '(' '*' comma_expr ')' call_open opt_arg_list ')'
-    { rule_function_call_star(&$$, $3, $6, $5.saved_context, $5.saved_refs); }
+    { rule_function_call_star(&$$, $comma_expr, $opt_arg_list, $call_open.saved_context, $call_open.saved_refs); }
 ;
 
 /* =========================================================================
@@ -574,38 +576,34 @@ function_call:
 
 /* sscanf(str, fmt, lvalue, ...) */
 sscanf:
-  L_SSCANF '(' expr ',' expr lvalue_list ')'
-    { rule_sscanf(&$$, $3, $5, $6); }
+  L_SSCANF '(' expr[expr1] ',' expr[expr2] lvalue_list ')'
+    { rule_sscanf(&$$, $expr1, $expr2, $lvalue_list); }
 ;
 
 /* parse_command(cmd, env, fmt, lvalue, ...) */
 parse_command:
-  L_PARSE_COMMAND '(' expr ',' expr ',' expr lvalue_list ')'
-    { rule_parse_command(&$$, $3, $5, $7, $8); }
+  L_PARSE_COMMAND '(' expr[expr1] ',' expr[expr2] ',' expr[expr3] lvalue_list ')'
+    { rule_parse_command(&$$, $expr1, $expr2, $expr3, $lvalue_list); }
 ;
 
-/* catch(expr) or catch { stmts } -- evaluates body; returns 0 or an error string.
- * Position 2 is the mid-rule that saves context and enters SPECIAL_CONTEXT. */
+/* catch(expr) or catch { stmts } -- evaluates body; returns 0 or an error string. */
 catch:
-  L_CATCH { $<number>$ = rule_special_context_open(); }
-  expr_or_block
-    { rule_catch(&$$, $3, $<number>2); }
+  L_CATCH special_context_start expr_or_block
+    { rule_catch(&$$, $expr_or_block, $special_context_start); }
 ;
 
-/* time_expression(expr) or time_expression { stmts } -- returns tick count.
- * Position 2 is the mid-rule that saves context and enters SPECIAL_CONTEXT. */
+/* time_expression(expr) or time_expression { stmts } -- returns tick count. */
 time_expression:
-  L_TIME_EXPRESSION { $<number>$ = rule_special_context_open(); }
-  expr_or_block
-    { rule_time_expression(&$$, $3, $<number>2); }
+  L_TIME_EXPRESSION special_context_start expr_or_block
+    { rule_time_expression(&$$, $expr_or_block, $special_context_start); }
 ;
 
 /* tree: debug-only parse-tree pretty-printer. */
 tree:
   L_TREE block
-    { rule_tree_block(&$$, $2.node); }
+    { rule_tree_block(&$$, $block.node); }
   | L_TREE '(' comma_expr ')'
-    { rule_tree_expr(&$$, $3); }
+    { rule_tree_expr(&$$, $comma_expr); }
 ;
 
 /* =========================================================================
@@ -616,13 +614,13 @@ tree:
 /* Switch discriminant: captures the test expression and saves case-table state. */
 switch_header:
   L_SWITCH '(' comma_expr ')'
-    { $$.expr = $3; rule_switch_pre(&$$.saved_context, &$$.saved_cases_size); }
+    { $$.expr = $comma_expr; rule_switch_pre(&$$.saved_context, &$$.saved_cases_size); }
 ;
 
 /* The body after the first case label: interleaved case labels and statements. */
 switch_block:
-  case switch_block         { rule_switch_block_case(&$$, $1, $2); }
-  | statement switch_block  { rule_switch_block_stmt(&$$, $1, $2); }
+  case switch_block[block]         { rule_switch_block_case(&$$, $case, $block); }
+  | statement switch_block[block]  { rule_switch_block_stmt(&$$, $statement, $block); }
   | %empty                  { rule_switch_block_empty(&$$); }
 ;
 
@@ -630,13 +628,13 @@ switch_block:
  *   case 1..5:   case 1..:   case ..5:  */
 case:
   L_CASE case_label ':'
-    { rule_case_single(&$$, $2); }
-  | L_CASE case_label L_RANGE case_label ':'
-    { rule_case_range(&$$, $2, $4); }
+    { rule_case_single(&$$, $case_label); }
+  | L_CASE case_label[start] L_RANGE case_label[end] ':'
+    { rule_case_range(&$$, $start, $end); }
   | L_CASE case_label L_RANGE ':'
-    { rule_case_range_from(&$$, $2); }
+    { rule_case_range_from(&$$, $case_label); }
   | L_CASE L_RANGE case_label ':'
-    { rule_case_range_to(&$$, $3); }
+    { rule_case_range_to(&$$, $case_label); }
   | L_DEFAULT ':'
     { rule_case_default(&$$); }
 ;
@@ -644,8 +642,8 @@ case:
 /* A case label value: compile-time integer or string literal.
  * Note: a switch cannot mix integer and string cases. */
 case_label:
-  constant        { rule_case_label_constant(&$$, $1); }
-  | string_const  { rule_case_label_string(&$$, $1); }
+  constant        { rule_case_label_constant(&$$, $constant); }
+  | string_const  { rule_case_label_string(&$$, $string_const); }
 ;
 
 /* =========================================================================
@@ -662,24 +660,24 @@ for_expr:
 /* The initialization clause: an expression or a typed local scoped to the loop. */
 for_init:
   for_expr
-    { rule_for_init_expr(&$$, $1); }
+    { rule_for_init_expr(&$$, $for_expr); }
   | single_new_local_def_with_init
-    { rule_for_init_local(&$$, $1); }
+    { rule_for_init_local(&$$, $single_new_local_def_with_init); }
 ;
 
 /* A single foreach iteration variable. */
 foreach_var:
-  L_DEFINED_NAME          { rule_foreach_var_defined(&$$, $1); }
-  | single_new_local_def  { rule_foreach_var_new_local(&$$, $1); }
-  | L_IDENTIFIER          { rule_foreach_var_identifier(&$$, $1); }
+  L_DEFINED_NAME          { rule_foreach_var_defined(&$$, $L_DEFINED_NAME); }
+  | single_new_local_def  { rule_foreach_var_new_local(&$$, $single_new_local_def); }
+  | L_IDENTIFIER          { rule_foreach_var_identifier(&$$, $L_IDENTIFIER); }
 ;
 
 /* foreach supports one or two iteration variables. */
 foreach_vars:
   foreach_var
-    { rule_foreach_vars_single(&$$, &$1); }
-  | foreach_var ',' foreach_var
-    { rule_foreach_vars_double(&$$, &$1, &$3); }
+    { rule_foreach_vars_single(&$$, &$foreach_var); }
+  | foreach_var[var1] ',' foreach_var[var2]
+    { rule_foreach_vars_double(&$$, &$var1, &$var2); }
 ;
 
 /* =========================================================================
@@ -690,19 +688,19 @@ foreach_vars:
 /* A complete class declaration:  class Foo { int x; string name; } */
 type_decl:
   class_header member_list '}'
-    { rule_define_class_members($1.ihe, $1.classname_index); $$ = 0; }
+    { rule_define_class_members($class_header.ihe, $class_header.classname_index); $$ = 0; }
 ;
 
 /* The opening of a class definition: registers the name and saves its index. */
 class_header:
   type_modifier_list L_CLASS identifier '{'
-    { $$.ihe = rule_define_class(&$$.classname_index, $3); }
+    { $$.ihe = rule_define_class(&$$.classname_index, $identifier); }
 ;
 
 /* The body of a class: zero or more  type field, field;  lines. */
 member_list:
   %empty
-  | member_list basic_type { rule_member_list_set_type($2); }
+  | member_list basic_type { rule_member_list_set_type($basic_type); }
       member_name_list ';'
 ;
 
@@ -714,18 +712,18 @@ member_name_list:
 
 /* A single class member field declaration. */
 member_name:
-  optional_star identifier  { rule_member_name($1, $2); }
+  optional_star identifier  { rule_member_name($optional_star, $identifier); }
 ;
 
 /* A single class member initializer in  new(class Foo, field: value, ...) */
 class_init:
-  identifier ':' expr  { $$ = rule_class_init($1, $3); }
+  identifier ':' expr  { $$ = rule_class_init($identifier, $expr); }
 ;
 
 /* Zero or more  , field: value  initializers after the class name. */
 opt_class_init:
   %empty                           { $$ = rule_opt_class_init_empty(); }
-  | opt_class_init ',' class_init  { $$ = rule_opt_class_init($1, $3); }
+  | opt_class_init[list] ',' class_init  { $$ = rule_opt_class_init($list, $class_init); }
 ;
 
 /* =========================================================================
@@ -737,13 +735,13 @@ opt_class_init:
  *   static int     private     (modifiers only, type inferred)
  */
 type:
-  type_modifier_list opt_basic_type  { $$ = rule_type($1, $2); }
+  type_modifier_list opt_basic_type  { $$ = rule_type($type_modifier_list, $opt_basic_type); }
 ;
 
 /* Zero or more type modifiers (private, public, static, ...) as a bitmask. */
 type_modifier_list:
   %empty                                 { $$ = 0; }
-  | L_TYPE_MODIFIER type_modifier_list   { $$ = rule_type_modifier_list($1, $2); }
+  | L_TYPE_MODIFIER type_modifier_list[list]   { $$ = rule_type_modifier_list($L_TYPE_MODIFIER, $list); }
 ;
 
 /* Optional base type; defaults to TYPE_ANY. */
@@ -755,7 +753,7 @@ opt_basic_type:
 /* A type that may carry the array modifier:  int  or  int *  or  int array */
 basic_type:
   atomic_type
-  | opt_atomic_type L_ARRAY  { $$ = $1 | TYPE_MOD_ARRAY; }
+  | opt_atomic_type L_ARRAY  { $$ = $opt_atomic_type | TYPE_MOD_ARRAY; }
 ;
 
 /* Like atomic_type but defaults to TYPE_ANY when omitted. */
@@ -767,19 +765,19 @@ opt_atomic_type:
 /* A base type without the array modifier:  int, string, object, class Foo, ... */
 atomic_type:
   L_BASIC_TYPE
-  | L_CLASS L_DEFINED_NAME  { $$ = rule_atomic_type_class($2); }
-  | L_CLASS L_IDENTIFIER    { $$ = rule_atomic_type_class_identifier($2); }
+  | L_CLASS L_DEFINED_NAME  { $$ = rule_atomic_type_class($L_DEFINED_NAME); }
+  | L_CLASS L_IDENTIFIER    { $$ = rule_atomic_type_class_identifier($L_IDENTIFIER); }
 ;
 
 /* A parameter type that may also be passed by reference:  int & */
 arg_type:
   basic_type
-  | basic_type ref  { $$ = $1 | LOCAL_MOD_REF; }
+  | basic_type ref  { $$ = $basic_type | LOCAL_MOD_REF; }
 ;
 
 /* An explicit type cast:  (int)  or  (string *) */
 cast:
-  '(' basic_type optional_star ')'  { $$ = rule_cast($2, $3); }
+  '(' basic_type optional_star ')'  { $$ = rule_cast($basic_type, $optional_star); }
 ;
 
 /* The '*' array-pointer modifier. */
@@ -795,19 +793,19 @@ optional_star:
 
 /* An identifier, possibly already in the symbol table. */
 identifier:
-  L_DEFINED_NAME  { $$ = rule_identifier_defined_name($1); }
+  L_DEFINED_NAME  { $$ = rule_identifier_defined_name($L_DEFINED_NAME); }
   | L_IDENTIFIER
 ;
 
 /* A name being introduced as a new local or parameter. */
 new_local_name:
   L_IDENTIFIER
-  | L_DEFINED_NAME  { $$ = rule_new_local_name_redefine($1); }
+  | L_DEFINED_NAME  { $$ = rule_new_local_name_redefine($L_DEFINED_NAME); }
 ;
 
 /* efun::name -- bypass any simul-efun override and call the driver efun. */
 efun_override:
-  L_EFUN L_COLON_COLON identifier  { $$ = rule_efun_override($3); }
+  L_EFUN L_COLON_COLON identifier  { $$ = rule_efun_override($identifier); }
   | L_EFUN L_COLON_COLON L_NEW     { $$ = rule_efun_override_new(); }
 ;
 
@@ -819,20 +817,20 @@ efun_override:
  */
 function_name:
   L_IDENTIFIER
-  | L_COLON_COLON identifier               { $$ = rule_function_name_colon_colon($2); }
-  | L_BASIC_TYPE L_COLON_COLON identifier  { $$ = rule_function_name_type($1, $3); }
-  | identifier L_COLON_COLON identifier    { $$ = rule_function_name_obj($1, $3); }
+  | L_COLON_COLON identifier               { $$ = rule_function_name_colon_colon($identifier); }
+  | L_BASIC_TYPE L_COLON_COLON identifier  { $$ = rule_function_name_type($L_BASIC_TYPE, $identifier); }
+  | identifier[obj] L_COLON_COLON identifier[id]    { $$ = rule_function_name_obj($obj, $id); }
 ;
 
 /* inherit "/path/to/file"; */
 inheritance:
   type_modifier_list L_INHERIT string_const ';'
-    { if (rule_inheritence(&$$, $1, $3)) { YYACCEPT; } }
+    { if (rule_inheritence(&$$, $type_modifier_list, $string_const)) { YYACCEPT; } }
 ;
 
 /* private:  or  public:  -- switches the default access for subsequent defs. */
 modifier_change:
-  type_modifier_list ':'  { $$ = rule_modifier_change($1); }
+  type_modifier_list ':'  { $$ = rule_modifier_change($type_modifier_list); }
 ;
 
 /* =========================================================================
@@ -846,15 +844,15 @@ argument:
     { $$.num_arg = 0; $$.flags = 0; }
   | argument_list
   | argument_list L_DOT_DOT_DOT
-    { rule_argument_varargs(&$$, &$1); }
+    { rule_argument_varargs(&$$, &$argument_list); }
 ;
 
 /* One or more comma-separated param_decl entries. */
 argument_list:
   param_decl
-    { rule_argument_list_single(&$$, $1); }
-  | argument_list ',' param_decl
-    { rule_argument_list_multi(&$$, &$1, $3); }
+    { rule_argument_list_single(&$$, $param_decl); }
+  | argument_list[list] ',' param_decl
+    { rule_argument_list_multi(&$$, &$list, $param_decl); }
 ;
 
 /* A single formal parameter:
@@ -864,45 +862,45 @@ argument_list:
  */
 param_decl:
   arg_type optional_star
-    { $$ = rule_param_decl_typed($1 | $2); }
+    { $$ = rule_param_decl_typed($arg_type | $optional_star); }
   | arg_type optional_star new_local_name optional_default_arg_value
-    { $$ = rule_param_decl_typed_name($1 | $2, $3, $optional_default_arg_value); }
+    { $$ = rule_param_decl_typed_name($arg_type | $optional_star, $new_local_name, $optional_default_arg_value); }
   | new_local_name
-    { $$ = rule_param_decl_untyped_name($1); }
+    { $$ = rule_param_decl_untyped_name($new_local_name); }
 ;
 
 /* Default argument value:  : (: expr :) */
 optional_default_arg_value:
   %empty                                  { $$ = 0; }
-  | ':' L_FUNCTION_OPEN comma_expr ':' ')'  { $$ = rule_default_arg_value($3); }
+  | ':' L_FUNCTION_OPEN comma_expr ':' ')'  { $$ = rule_default_arg_value($comma_expr); }
 ;
 
 /* One or more comma-separated local definitions sharing a type. */
 local_name_list:
   new_local_def
-    { rule_local_name_list_single(&$$, $1); }
-  | new_local_def ',' local_name_list
-    { rule_local_name_list_multi(&$$, $1, &$3); }
+    { rule_local_name_list_single(&$$, $new_local_def); }
+  | new_local_def ',' local_name_list[list]
+    { rule_local_name_list_multi(&$$, $new_local_def, &$list); }
 ;
 
 /* A single local variable: name with optional array modifier and initializer. */
 new_local_def:
   optional_star new_local_name
-    { $$ = rule_new_local_def($2, $1); }
+    { $$ = rule_new_local_def($new_local_name, $optional_star); }
   | optional_star new_local_name L_ASSIGN expr
-    { $$ = rule_new_local_def_with_init($2, $1, $3, $4); }
+    { $$ = rule_new_local_def_with_init($new_local_name, $optional_star, $L_ASSIGN, $expr); }
 ;
 
 /* A single typed local (for for-init and foreach). */
 single_new_local_def:
   arg_type optional_star new_local_name
-    { rule_single_new_local_def(&$$, $1 | $2, $3); }
+    { rule_single_new_local_def(&$$, $arg_type | $optional_star, $new_local_name); }
 ;
 
 /* A typed local with mandatory initializer (for-init only). */
 single_new_local_def_with_init:
   single_new_local_def L_ASSIGN expr
-    { $$ = rule_single_new_local_def_with_init($1, $2, $3); }
+    { $$ = rule_single_new_local_def_with_init($single_new_local_def, $L_ASSIGN, $expr); }
 ;
 
 /* =========================================================================
@@ -918,8 +916,8 @@ name_list:
 
 /* A single global variable name, optionally with an initializer. */
 new_name:
-  optional_star identifier               { rule_new_name($1, $2); }
-  | optional_star identifier L_ASSIGN expr { rule_new_name_with_init($1, $2, $3, $4); }
+  optional_star identifier               { rule_new_name($optional_star, $identifier); }
+  | optional_star identifier L_ASSIGN expr { rule_new_name_with_init($optional_star, $identifier, $L_ASSIGN, $expr); }
 ;
 
 /* =========================================================================
@@ -930,7 +928,7 @@ new_name:
 /* Return-type specifier of an anonymous function (lambda).
  * Saves function-context state before the parameter list is parsed. */
 lambda_return_type:
-  L_BASIC_TYPE  { rule_lambda_return_type(&$$, $1); }
+  L_BASIC_TYPE  { rule_lambda_return_type(&$$, $L_BASIC_TYPE); }
 ;
 
 /* The opening token of a first-class function constructor.
@@ -939,7 +937,7 @@ lambda_return_type:
  */
 functional_open:
   L_NEW_FUNCTION_OPEN
-  | L_FUNCTION_OPEN efun_override  { $$ = rule_functional_open($2); }
+  | L_FUNCTION_OPEN efun_override  { $$ = rule_functional_open($efun_override); }
 ;
 
 /* =========================================================================
@@ -949,57 +947,57 @@ functional_open:
 
 /* A key:value pair inside a mapping literal:  key : value */
 assoc_pair:
-  expr ':' expr  { rule_assoc_pair(&$$, $1, $3); }
+  expr[key] ':' expr[value]  { rule_assoc_pair(&$$, $key, $value); }
 ;
 
 /* A single argument, optionally spread:  arr... */
 spread_expr:
-  expr                  { rule_spread_expr_normal(&$$, $1); }
-  | expr L_DOT_DOT_DOT  { rule_spread_expr_dots(&$$, $1); }
+  expr                  { rule_spread_expr_normal(&$$, $expr); }
+  | expr L_DOT_DOT_DOT  { rule_spread_expr_dots(&$$, $expr); }
 ;
 
 /* A non-empty comma-separated list of spread_expr arguments. */
 arg_list:
   spread_expr
-    { rule_arg_list_single(&$$, $1); }
-  | arg_list ',' spread_expr
-    { rule_arg_list_multi(&$$, $1, $3); }
+    { rule_arg_list_single(&$$, $spread_expr); }
+  | arg_list[list] ',' spread_expr
+    { rule_arg_list_multi(&$$, $list, $spread_expr); }
 ;
 
 /* A possibly-empty argument list with optional trailing comma.
  * Used for function call arguments and ({...}) array literals. */
 opt_arg_list:
   %empty          { rule_opt_arg_list_empty(&$$); }
-  | arg_list      { rule_opt_arg_list(&$$, $1); }
-  | arg_list ','  { rule_opt_arg_list(&$$, $1); }
+  | arg_list      { rule_opt_arg_list(&$$, $arg_list); }
+  | arg_list ','  { rule_opt_arg_list(&$$, $arg_list); }
 ;
 
 /* A non-empty list of key:value pairs. */
 pair_list:
   assoc_pair
-    { rule_pair_list_single(&$$, $1); }
-  | pair_list ',' assoc_pair
-    { rule_pair_list_multi(&$$, $1, $3); }
+    { rule_pair_list_single(&$$, $assoc_pair); }
+  | pair_list[list] ',' assoc_pair
+    { rule_pair_list_multi(&$$, $list, $assoc_pair); }
 ;
 
 /* A possibly-empty mapping pair list with optional trailing comma.
  * Used for ([...]) mapping literals. */
 opt_pair_list:
   %empty           { rule_opt_pair_list_empty(&$$); }
-  | pair_list      { rule_opt_pair_list(&$$, $1); }
-  | pair_list ','  { rule_opt_pair_list(&$$, $1); }
+  | pair_list      { rule_opt_pair_list(&$$, $pair_list); }
+  | pair_list ','  { rule_opt_pair_list(&$$, $pair_list); }
 ;
 
 /* An lvalue list for sscanf/parse_command out-parameters:  , &var, &var */
 lvalue_list:
   %empty                    { $$ = rule_lvalue_list_empty(); }
-  | ',' lvalue lvalue_list  { $$ = rule_lvalue_list($2, $3); }
+  | ',' lvalue lvalue_list[list]  { $$ = rule_lvalue_list($lvalue, $list); }
 ;
 
 /* The body of catch and time_expression: a block or a parenthesized expr. */
 expr_or_block:
-  block                  { $$ = rule_expr_or_block_block($1); }
-  | '(' comma_expr ')'   { $$ = rule_expr_or_block_expr($2); }
+  block                  { $$ = rule_expr_or_block_block($block); }
+  | '(' comma_expr ')'   { $$ = rule_expr_or_block_expr($comma_expr); }
 ;
 
 /* The ref keyword -- pass a variable by reference. */
@@ -1014,7 +1012,7 @@ ref:
 
 /* A string wrapped as a parse-tree node. */
 string:
-  string_literal  { rule_string(&$$, $1); }
+  string_literal  { rule_string(&$$, $string_literal); }
 ;
 
 /* Adjacent string literal tokens are implicitly concatenated:
@@ -1022,47 +1020,47 @@ string:
  */
 string_literal:
   L_STRING
-  | string_literal L_STRING  { $$ = rule_string_literal_concat($1, $2); }
+  | string_literal[left] L_STRING  { $$ = rule_string_literal_concat($left, $L_STRING); }
 ;
 
 /* A compile-time string expression used where a raw string value is needed
  * (inherit paths, case labels). May be parenthesized or joined with +. */
 string_const:
   string_literal
-  | '(' string_const ')'           { $$ = $2; }
-  | string_const '+' string_const  { $$ = rule_string_literal_concat($1, $3); }
+  | '(' string_const[str] ')'           { $$ = $str; }
+  | string_const[left] '+' string_const[right]  { $$ = rule_string_literal_concat($left, $right); }
 ;
 
 number:
-  L_NUMBER  { rule_number(&$$, $1); }
+  L_NUMBER  { rule_number(&$$, $L_NUMBER); }
 ;
 
 real:
-  L_REAL  { rule_real(&$$, $1); }
+  L_REAL  { rule_real(&$$, $L_REAL); }
 ;
 
 /* A compile-time constant integer expression folded at parse time.
  * Used exclusively for switch case labels. */
 constant:
-  constant '|' constant    { rule_constant_or(&$$, $1, $3); }
-  | constant '^' constant  { rule_constant_xor(&$$, $1, $3); }
-  | constant '&' constant  { rule_constant_and(&$$, $1, $3); }
-  | constant L_EQ constant   { rule_constant_eq(&$$, $1, $3); }
-  | constant L_NE constant   { rule_constant_ne(&$$, $1, $3); }
-  | constant L_ORDER constant  { rule_constant_order(&$$, $1, $2, $3); }
-  | constant '<' constant    { rule_constant_lt(&$$, $1, $3); }
-  | constant L_LSH constant  { rule_constant_lsh(&$$, $1, $3); }
-  | constant L_RSH constant  { rule_constant_rsh(&$$, $1, $3); }
-  | constant '+' constant    { rule_constant_add(&$$, $1, $3); }
-  | constant '-' constant    { rule_constant_sub(&$$, $1, $3); }
-  | constant '*' constant    { rule_constant_mul(&$$, $1, $3); }
-  | constant '%' constant    { rule_constant_mod(&$$, $1, $3); }
-  | constant '/' constant    { rule_constant_div(&$$, $1, $3); }
-  | '(' constant ')'         { $$ = $2; }
-  | L_NUMBER                 { $$ = $1; }
-  | '-' L_NUMBER             { rule_constant_neg(&$$, $2); }
-  | L_NOT L_NUMBER           { rule_constant_not(&$$, $2); }
-  | '~' L_NUMBER             { rule_constant_compl(&$$, $2); }
+  constant[lhs] '|' constant[rhs]    { rule_constant_or(&$$, $lhs, $rhs); }
+  | constant[lhs] '^' constant[rhs]  { rule_constant_xor(&$$, $lhs, $rhs); }
+  | constant[lhs] '&' constant[rhs]  { rule_constant_and(&$$, $lhs, $rhs); }
+  | constant[lhs] L_EQ constant[rhs]   { rule_constant_eq(&$$, $lhs, $rhs); }
+  | constant[lhs] L_NE constant[rhs]   { rule_constant_ne(&$$, $lhs, $rhs); }
+  | constant[lhs] L_ORDER constant[rhs]  { rule_constant_order(&$$, $lhs, $L_ORDER, $rhs); }
+  | constant[lhs] '<' constant[rhs]    { rule_constant_lt(&$$, $lhs, $rhs); }
+  | constant[lhs] L_LSH constant[rhs]  { rule_constant_lsh(&$$, $lhs, $rhs); }
+  | constant[lhs] L_RSH constant[rhs]  { rule_constant_rsh(&$$, $lhs, $rhs); }
+  | constant[lhs] '+' constant[rhs]    { rule_constant_add(&$$, $lhs, $rhs); }
+  | constant[lhs] '-' constant[rhs]    { rule_constant_sub(&$$, $lhs, $rhs); }
+  | constant[lhs] '*' constant[rhs]    { rule_constant_mul(&$$, $lhs, $rhs); }
+  | constant[lhs] '%' constant[rhs]    { rule_constant_mod(&$$, $lhs, $rhs); }
+  | constant[lhs] '/' constant[rhs]    { rule_constant_div(&$$, $lhs, $rhs); }
+  | '(' constant[val] ')'         { $$ = $val; }
+  | L_NUMBER                 { $$ = $L_NUMBER; }
+  | '-' L_NUMBER             { rule_constant_neg(&$$, $L_NUMBER); }
+  | L_NOT L_NUMBER           { rule_constant_not(&$$, $L_NUMBER); }
+  | '~' L_NUMBER             { rule_constant_compl(&$$, $L_NUMBER); }
 ;
 
 %%
