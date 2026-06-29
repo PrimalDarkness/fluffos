@@ -5,8 +5,7 @@
 
 all = program ;
 
-program = program, def, optSemicolon
-          | "" ;
+program = { def, optSemicolon } ;
 
 optSemicolon = ""
                | ";" ;
@@ -34,8 +33,7 @@ basicType = atomicType
 argType = basicType
           | basicType, ref ;
 
-typeModifierList = ""
-                   | LTypeModifier, typeModifierList ;
+typeModifierList = { LTypeModifier } ;
 
 type = typeModifierList, optBasicType ;
 
@@ -53,16 +51,13 @@ typeDecl = classHeader, memberList, "}" ;
 
 memberName = optionalStar, identifier ;
 
-memberNameList = memberName
-                 | memberName, ",", memberNameList ;
+memberNameList = memberName, { ",", memberName } ;
 
-memberList = ""
-             | memberList, basicType, memberNameList, ";" ;
+memberList = { basicType, memberNameList, ";" } ;
 
 classInit = identifier, ":", expr ;
 
-optClassInit = ""
-               | optClassInit, ",", classInit ;
+optClassInit = { ",", classInit } ;
 
 function = type, optionalStar, identifier, "(", argument, ")", blockOrSemi ;
 
@@ -74,8 +69,7 @@ argument = ""
            | argumentList
            | argumentList, LDotDotDot ;
 
-argumentList = paramDecl
-               | argumentList, ",", paramDecl ;
+argumentList = paramDecl, { ",", paramDecl } ;
 
 paramDecl = argType, optionalStar
             | argType, optionalStar, newLocalName, optionalDefaultArgValue
@@ -90,8 +84,7 @@ newLocalName = LIdentifier
 identifier = LDefinedName
              | LIdentifier ;
 
-nameList = newName
-           | newName, ",", nameList ;
+nameList = newName, { ",", newName } ;
 
 newName = optionalStar, identifier
           | optionalStar, identifier, LAssign, expr ;
@@ -102,10 +95,7 @@ compoundStmt = block
                | for
                | foreach ;
 
-blockStatements = ""
-                  | statement, blockStatements
-                  | localDeclarationStatement, blockStatements
-                  | error, ";", blockStatements ;
+blockStatements = { statement | localDeclarationStatement | error, ";" } ;
 
 localDeclStatementHeader = basicType ;
 
@@ -113,8 +103,7 @@ localDeclarationStatement = localDeclStatementHeader, localNameList, ";" ;
 
 localDeclHeader = basicType ;
 
-localDeclarations = ""
-                    | localDeclarations, localDeclHeader, localNameList, ";" ;
+localDeclarations = { localDeclHeader, localNameList, ";" } ;
 
 newLocalDef = optionalStar, newLocalName
               | optionalStar, newLocalName, LAssign, expr ;
@@ -123,8 +112,7 @@ singleNewLocalDef = argType, optionalStar, newLocalName ;
 
 singleNewLocalDefWithInit = singleNewLocalDef, LAssign, expr ;
 
-localNameList = newLocalDef
-                | newLocalDef, ",", localNameList ;
+localNameList = newLocalDef, { ",", newLocalDef } ;
 
 statement = commaExpr, ";"
             | cond
@@ -165,9 +153,7 @@ switchHeader = LSwitch, "(", commaExpr, ")" ;
 
 switch = switchHeader, "{", localDeclarations, case, switchBlock, "}" ;
 
-switchBlock = case, switchBlock
-              | statement, switchBlock
-              | "" ;
+switchBlock = { case | statement } ;
 
 case = LCase, caseLabel, ":"
        | LCase, caseLabel, LRange, caseLabel, ":"
@@ -198,8 +184,7 @@ constant = constant, "|", constant
            | LNot, LNumber
            | "~", LNumber ;
 
-commaExpr = expr
-            | commaExpr, ",", expr ;
+commaExpr = expr, { ",", expr } ;
 
 ref = LRef ;
 
@@ -274,8 +259,7 @@ optArgList = ""
              | argList
              | argList, "," ;
 
-argList = spreadExpr
-          | argList, ",", spreadExpr ;
+argList = spreadExpr, { ",", spreadExpr } ;
 
 spreadExpr = expr
              | expr, LDotDotDot ;
@@ -284,13 +268,11 @@ optPairList = ""
               | pairList
               | pairList, "," ;
 
-pairList = assocPair
-           | pairList, ",", assocPair ;
+pairList = assocPair, { ",", assocPair } ;
 
 assocPair = expr, ":", expr ;
 
-lvalueList = ""
-             | ",", lvalue, lvalueList ;
+lvalueList = { ",", lvalue } ;
 
 callOpen = "(" ;
 
@@ -343,8 +325,7 @@ stringConst = stringLiteral
               | "(", stringConst, ")"
               | stringConst, "+", stringConst ;
 
-stringLiteral = LString
-                | stringLiteral, LString ;
+stringLiteral = LString, { LString } ;
 
 cond = LIf, "(", commaExpr, ")", statement, optionalElsePart ;
 

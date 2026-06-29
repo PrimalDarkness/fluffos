@@ -30,6 +30,72 @@ def is_internal(name: str) -> bool:
     return name.startswith("$") or "@" in name
 
 
+def fmt_sym(sym: str) -> str:
+    """Format a single grammar symbol for EBNF output."""
+    if sym.startswith("'") and sym.endswith("'"):
+        return f'"{sym[1:-1]}"'
+    return to_camel_case(sym)
+
+
+def fmt_syms(syms: list) -> str:
+    """Format a sequence of grammar symbols as a comma-separated EBNF term."""
+    return ", ".join(fmt_sym(s) for s in syms)
+
+
+def try_fold_recursive(lhs: str, alternatives: list) -> "str | None":
+    """Detect list/repetition patterns and return a folded EBNF body, or None.
+
+    Patterns handled:
+      Left-rec + empty:  A: A alpha | epsilon         ->  { alpha }
+      Right-rec + empty: A: alpha A | epsilon         ->  { alpha }
+      Multi-alt + empty: A: a1 A | a2 A | epsilon     ->  { a1 | a2 }
+      Left-rec list:     A: A tail | base             ->  base, { tail }
+      Right-rec list:    A: base sep A | base         ->  base, { sep, base }
+    """
+    empty_alts = [a for a in alternatives if not a]
+    nonempty_alts = [a for a in alternatives if a]
+
+    if not nonempty_alts:
+        return None
+
+    left_rec = [a for a in nonempty_alts if a[0] == lhs]
+    right_rec = [a for a in nonempty_alts if a[-1] == lhs]
+    non_rec = [a for a in nonempty_alts if a[0] != lhs and a[-1] != lhs]
+
+    # All non-empty alts left-recursive + empty base  ->  { body }
+    if left_rec and len(left_rec) == len(nonempty_alts) and empty_alts:
+        tails = [a[1:] for a in left_rec]
+        inner = " | ".join(fmt_syms(t) for t in tails)
+        return "{ " + inner + " }"
+
+    # All non-empty alts right-recursive + empty base  ->  { body }
+    if right_rec and len(right_rec) == len(nonempty_alts) and empty_alts:
+        heads = [a[:-1] for a in right_rec]
+        inner = " | ".join(fmt_syms(h) for h in heads)
+        return "{ " + inner + " }"
+
+    # Exactly two alts, no empty: one recursive, one base  ->  base, { body }
+    if len(nonempty_alts) == 2 and not empty_alts and len(non_rec) == 1:
+        base = non_rec[0]
+        base_s = fmt_syms(base)
+
+        if len(left_rec) == 1:
+            # A: A tail | base  ->  base, { tail }
+            tail = left_rec[0][1:]
+            return base_s + ", { " + fmt_syms(tail) + " }"
+
+        if len(right_rec) == 1:
+            # A: base sep A | base  ->  base, { sep, base }
+            head = right_rec[0][:-1]
+            if head[:len(base)] == base:
+                sep = head[len(base):]
+                return base_s + ", { " + fmt_syms(sep) + ", " + base_s + " }"
+            # Fallback: base, { head }
+            return base_s + ", { " + fmt_syms(head) + " }"
+
+    return None
+
+
 def stream_rules(xml_path: str):
     """Yield (lhs, [rhs_symbols]) from grammar.xml using iterparse (streaming)."""
     lhs = None
@@ -88,18 +154,21 @@ def build_ebnf(xml_path: str) -> str:
 
     for lhs, alternatives in rules.items():
         ebnf_lhs = to_camel_case(lhs)
+
+        # Try to fold recursive list patterns into { ... } repetition notation
+        folded = try_fold_recursive(lhs, alternatives)
+        if folded is not None:
+            lines.append(f"{ebnf_lhs} = {folded} ;")
+            lines.append("")
+            continue
+
+        # Standard multi-alternative formatting
         formatted_alts = []
         for alt in alternatives:
             if not alt:
                 formatted_alts.append('""')
             else:
-                parts = []
-                for sym in alt:
-                    if sym.startswith("'") and sym.endswith("'"):
-                        parts.append(f'"{sym[1:-1]}"')
-                    else:
-                        parts.append(to_camel_case(sym))
-                formatted_alts.append(", ".join(parts))
+                formatted_alts.append(fmt_syms(alt))
 
         if len(formatted_alts) == 1:
             lines.append(f"{ebnf_lhs} = {formatted_alts[0]} ;")
