@@ -126,19 +126,23 @@ union YYSTYPE
   ident_hash_elem_t *ihe;
   parse_node_t *node;
   function_context_t *contextp;
+  decl_t decl; /* 9 */
+  func_block_t func_block; /* 8 */
   struct {
-    parse_node_t *node;
-    char num;
-  } decl; /* 9 */
+    struct ident_hash_elem_t *ihe;
+    LPC_INT classname_index;
+  } class_header;
   struct {
-    uint8_t num_local;
-    uint8_t max_num_locals;
-    uint16_t context;
-    uint16_t save_current_type;
-    uint16_t save_exact_types;
-  } func_block; /* 8 */
+    parse_node_t *expr;
+    LPC_INT saved_context;
+    LPC_INT saved_cases_size;
+  } switch_header;
+  struct {
+    LPC_INT saved_context;
+    LPC_INT saved_refs;
+  } func_call_pre;
 
-#line 142 "$REPO_ROOT$/build/src/grammar.autogen.h"
+#line 146 "$REPO_ROOT$/build/src/grammar.autogen.h"
 
 };
 typedef union YYSTYPE YYSTYPE;
