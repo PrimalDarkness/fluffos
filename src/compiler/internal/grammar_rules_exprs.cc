@@ -266,7 +266,7 @@ parse_node_t *rule_lvalue(parse_node_t *expr) {
 #undef LV_INDEX
 }
 
-void rule_expr0_ref(parse_node_t **result, parse_node_t *lval) {
+void rule_expr_ref(parse_node_t **result, parse_node_t *lval) {
   int op;
   if (!(context & ARG_LIST)) {
     yyerror("ref illegal outside function argument list");
@@ -293,7 +293,7 @@ void rule_expr0_ref(parse_node_t **result, parse_node_t *lval) {
   CREATE_UNARY_OP_1(*result, F_MAKE_REF, TYPE_ANY, lval, op);
 }
 
-void rule_expr0_assign(parse_node_t **result, parse_node_t *lval, int opcode, parse_node_t *rval) {
+void rule_expr_assign(parse_node_t **result, parse_node_t *lval, int opcode, parse_node_t *rval) {
   if (opcode == F_LOR_EQ || opcode == F_LAND_EQ || opcode == F_NULLISH_EQ) {
     if (exact_types && !compatible_types(rval->type, lval->type)) {
       char buf[256];
@@ -325,12 +325,12 @@ void rule_expr0_assign(parse_node_t **result, parse_node_t *lval, int opcode, pa
   }
 }
 
-void rule_expr0_assign_error(parse_node_t **result, parse_node_t *expr) {
+void rule_expr_assign_error(parse_node_t **result, parse_node_t *expr) {
   yyerror("Illegal LHS");
   CREATE_ERROR(*result);
 }
 
-void rule_expr0_ternary(parse_node_t **result, parse_node_t *cond, parse_node_t *val1, parse_node_t *val2) {
+void rule_expr_ternary(parse_node_t **result, parse_node_t *cond, parse_node_t *val1, parse_node_t *val2) {
   if (exact_types && !compatible_types2(val1->type, val2->type)) {
     char buf[256];
     char *end = EndOf(buf);
@@ -350,7 +350,7 @@ void rule_expr0_ternary(parse_node_t **result, parse_node_t *cond, parse_node_t 
   (*result)->type = ((val1->type == val2->type) ? val1->type : TYPE_ANY);
 }
 
-void rule_expr4_cast(parse_node_t **result, LPC_INT type, parse_node_t *expr) {
+void rule_primary_expr_cast(parse_node_t **result, LPC_INT type, parse_node_t *expr) {
   *result = expr;
   (*result)->type = type;
 
@@ -371,7 +371,7 @@ void rule_expr4_cast(parse_node_t **result, LPC_INT type, parse_node_t *expr) {
   }
 }
 
-void rule_expr4_pre_inc(parse_node_t **result, parse_node_t *lval) {
+void rule_primary_expr_pre_inc(parse_node_t **result, parse_node_t *lval) {
   CREATE_UNARY_OP(*result, F_PRE_INC, 0, lval);
   if (exact_types) {
     switch (lval->type) {
@@ -389,7 +389,7 @@ void rule_expr4_pre_inc(parse_node_t **result, parse_node_t *lval) {
   }
 }
 
-void rule_expr4_pre_dec(parse_node_t **result, parse_node_t *lval) {
+void rule_primary_expr_pre_dec(parse_node_t **result, parse_node_t *lval) {
   CREATE_UNARY_OP(*result, F_PRE_DEC, 0, lval);
   if (exact_types) {
     switch (lval->type) {
@@ -407,7 +407,7 @@ void rule_expr4_pre_dec(parse_node_t **result, parse_node_t *lval) {
   }
 }
 
-void rule_expr4_post_inc(parse_node_t **result, parse_node_t *lval) {
+void rule_primary_expr_post_inc(parse_node_t **result, parse_node_t *lval) {
   CREATE_UNARY_OP(*result, F_POST_INC, 0, lval);
   (*result)->v.number = F_POST_INC;
   if (exact_types) {
@@ -426,7 +426,7 @@ void rule_expr4_post_inc(parse_node_t **result, parse_node_t *lval) {
   }
 }
 
-void rule_expr4_post_dec(parse_node_t **result, parse_node_t *lval) {
+void rule_primary_expr_post_dec(parse_node_t **result, parse_node_t *lval) {
   CREATE_UNARY_OP(*result, F_POST_DEC, 0, lval);
   if (exact_types) {
     switch (lval->type) {
@@ -444,7 +444,7 @@ void rule_expr4_post_dec(parse_node_t **result, parse_node_t *lval) {
   }
 }
 
-void rule_expr4_defined_name(parse_node_t **result, ident_hash_elem_t *ihe) {
+void rule_primary_expr_defined_name(parse_node_t **result, ident_hash_elem_t *ihe) {
   int i;
   if ((i = ihe->dn.local_num) != -1) {
     type_of_locals_ptr[i] &= ~LOCAL_MOD_UNUSED;
@@ -508,7 +508,7 @@ void rule_expr4_defined_name(parse_node_t **result, ident_hash_elem_t *ihe) {
   }
 }
 
-void rule_expr4_identifier(parse_node_t **result, char *name) {
+void rule_primary_expr_identifier(parse_node_t **result, char *name) {
   char buf[256];
   char *end = EndOf(buf);
   char *p;
@@ -524,13 +524,13 @@ void rule_expr4_identifier(parse_node_t **result, char *name) {
   scratch_free(name);
 }
 
-void rule_expr4_dollar_pre(function_context_t **saved_context) {
+void rule_primary_expr_dollar_pre(function_context_t **saved_context) {
   *saved_context = current_function_context;
   if (current_function_context)
     current_function_context = current_function_context->parent;
 }
 
-void rule_expr4_dollar_expr(parse_node_t **result, function_context_t *saved_context, parse_node_t *expr) {
+void rule_primary_expr_dollar_expr(parse_node_t **result, function_context_t *saved_context, parse_node_t *expr) {
   parse_node_t *node;
   current_function_context = saved_context;
 
@@ -547,7 +547,7 @@ void rule_expr4_dollar_expr(parse_node_t **result, function_context_t *saved_con
   }
 }
 
-void rule_expr4_member_arrow(parse_node_t **result, parse_node_t *expr, char *identifier) {
+void rule_primary_expr_member_arrow(parse_node_t **result, parse_node_t *expr, char *identifier) {
   if (expr->type == TYPE_ANY) {
     int cmi;
     unsigned short tp;
@@ -567,7 +567,7 @@ void rule_expr4_member_arrow(parse_node_t **result, parse_node_t *expr, char *id
   scratch_free(identifier);
 }
 
-void rule_expr4_member_dot(parse_node_t **result, parse_node_t *expr, char *identifier) {
+void rule_primary_expr_member_dot(parse_node_t **result, parse_node_t *expr, char *identifier) {
   if (expr->type == TYPE_ANY) {
     int cmi;
     unsigned short tp;
@@ -587,7 +587,7 @@ void rule_expr4_member_dot(parse_node_t **result, parse_node_t *expr, char *iden
   scratch_free(identifier);
 }
 
-void rule_expr4_range_nn(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2) {
+void rule_primary_expr_range_nn(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2) {
   if (!CONFIG_INT(__RC_OLD_RANGE_BEHAVIOR__)) {
     if (CONFIG_INT(__RC_WARN_OLD_RANGE_BEHAVIOR__)) {
       if (expr->type != TYPE_MAPPING && expr2->kind == NODE_NUMBER && expr2->v.number < 0)
@@ -597,33 +597,33 @@ void rule_expr4_range_nn(parse_node_t **result, parse_node_t *expr, parse_node_t
   *result = make_range_node(F_NN_RANGE, expr, expr1, expr2);
 }
 
-void rule_expr4_range_rn(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2) {
+void rule_primary_expr_range_rn(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2) {
   *result = make_range_node(F_RN_RANGE, expr, expr1, expr2);
 }
 
-void rule_expr4_range_rr(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2) {
+void rule_primary_expr_range_rr(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2) {
   if (expr2->kind == NODE_NUMBER && expr2->v.number <= 1)
     *result = make_range_node(F_RE_RANGE, expr, expr1, 0);
   else
     *result = make_range_node(F_RR_RANGE, expr, expr1, expr2);
 }
 
-void rule_expr4_range_nr(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2) {
+void rule_primary_expr_range_nr(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2) {
   if (expr2->kind == NODE_NUMBER && expr2->v.number <= 1)
     *result = make_range_node(F_NE_RANGE, expr, expr1, 0);
   else
     *result = make_range_node(F_NR_RANGE, expr, expr1, expr2);
 }
 
-void rule_expr4_range_ne(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1) {
+void rule_primary_expr_range_ne(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1) {
   *result = make_range_node(F_NE_RANGE, expr, expr1, 0);
 }
 
-void rule_expr4_range_re(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1) {
+void rule_primary_expr_range_re(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1) {
   *result = make_range_node(F_RE_RANGE, expr, expr1, 0);
 }
 
-void rule_expr4_index_r(parse_node_t **result, parse_node_t *expr, parse_node_t *idx) {
+void rule_primary_expr_index_r(parse_node_t **result, parse_node_t *expr, parse_node_t *idx) {
   if (IS_NODE(expr, NODE_CALL, F_AGGREGATE) && idx->kind == NODE_NUMBER) {
     int i = idx->v.number;
     if (i < 1 || i > expr->l.number)
@@ -667,7 +667,7 @@ void rule_expr4_index_r(parse_node_t **result, parse_node_t *expr, parse_node_t 
   } else (*result)->type = TYPE_ANY;
 }
 
-void rule_expr4_index(parse_node_t **result, parse_node_t *expr, parse_node_t *idx) {
+void rule_primary_expr_index(parse_node_t **result, parse_node_t *expr, parse_node_t *idx) {
   if (IS_NODE(expr, NODE_CALL, F_AGGREGATE) && idx->kind == NODE_NUMBER) {
     int i = idx->v.number;
     if (i < 0 || i >= expr->l.number)
@@ -712,7 +712,7 @@ void rule_expr4_index(parse_node_t **result, parse_node_t *expr, parse_node_t *i
   } else (*result)->type = TYPE_ANY;
 }
 
-void rule_expr4_anon_func_pre(func_block_t *saved_block, LPC_INT type) {
+void rule_primary_expr_anon_func_pre(func_block_t *saved_block, LPC_INT type) {
   auto max_local_variables = CFG_INT(__MAX_LOCAL_VARIABLES__);
   if (type != TYPE_FUNCTION) yyerror("Reserved type name unexpected.");
   saved_block->num_local = current_number_of_locals;
@@ -732,7 +732,7 @@ void rule_expr4_anon_func_pre(func_block_t *saved_block, LPC_INT type) {
   context = 0;
 }
 
-void rule_expr4_anon_func(parse_node_t **result, func_block_t *saved_block, argument_t *arg, decl_t *block) {
+void rule_primary_expr_anon_func(parse_node_t **result, func_block_t *saved_block, argument_t *arg, decl_t *block) {
   if (arg->flags & ARG_IS_VARARGS) {
     yyerror("Anonymous varargs functions aren't implemented");
   }
@@ -768,7 +768,7 @@ void rule_expr4_anon_func(parse_node_t **result, func_block_t *saved_block, argu
   reactivate_current_locals();
 }
 
-void rule_expr4_functional_1(parse_node_t **result, LPC_INT val) {
+void rule_primary_expr_functional_1(parse_node_t **result, LPC_INT val) {
   if (CONFIG_INT(__RC_WOMBLES__)) {
     if (*(outp - 2) != ':') {
       yyerror("End of functional not found");
@@ -805,7 +805,7 @@ void rule_expr4_functional_1(parse_node_t **result, LPC_INT val) {
   }
 }
 
-void rule_expr4_functional_2(parse_node_t **result, LPC_INT val, parse_node_t *expr_list) {
+void rule_primary_expr_functional_2(parse_node_t **result, LPC_INT val, parse_node_t *opt_arg_list) {
   if (CONFIG_INT(__RC_WOMBLES__)) {
     if (*(outp - 2) != ':') {
       yyerror("End of functional not found");
@@ -815,17 +815,17 @@ void rule_expr4_functional_2(parse_node_t **result, LPC_INT val, parse_node_t *e
   (*result)->kind = NODE_FUNCTION_CONSTRUCTOR;
   (*result)->type = TYPE_FUNCTION;
   (*result)->v.number = val;
-  (*result)->r.expr = expr_list;
+  (*result)->r.expr = opt_arg_list;
 
   switch (val & 0xff) {
     case FP_EFUN: {
                     int *argp;
                     int f = val >> 8;
-                    int num = expr_list->kind;
+                    int num = opt_arg_list->kind;
                     int max_arg = predefs[f].max_args;
                     if (f != -1) {
                       if (num > max_arg && max_arg != -1) {
-                        parse_node_t *pn = expr_list;
+                        parse_node_t *pn = opt_arg_list;
                         while (pn) {
                           if (pn->type & 1) break;
                           pn = pn->r.expr;
@@ -840,7 +840,7 @@ void rule_expr4_functional_2(parse_node_t **result, LPC_INT val, parse_node_t *e
                         }
                       } else if (max_arg != -1 && exact_types) {
                         int i, argn, tmp;
-                        parse_node_t *enode = expr_list;
+                        parse_node_t *enode = opt_arg_list;
                         argp = &efun_arg_types[predefs[f].arg_index];
 
                         for (argn = 0; argn < num; argn++) {
@@ -888,7 +888,7 @@ void rule_expr4_functional_2(parse_node_t **result, LPC_INT val, parse_node_t *e
   }
 }
 
-void rule_expr4_functional_3(parse_node_t **result, parse_node_t *expr) {
+void rule_primary_expr_functional_3(parse_node_t **result, parse_node_t *expr) {
   if (CONFIG_INT(__RC_WOMBLES__)) {
     if (*(outp - 2) != ':') {
       yyerror("End of functional not found");
@@ -911,22 +911,22 @@ void rule_expr4_functional_3(parse_node_t **result, parse_node_t *expr) {
   pop_function_context();
 }
 
-void rule_expr4_mapping(parse_node_t **result, parse_node_t *expr_list) {
+void rule_primary_expr_mapping(parse_node_t **result, parse_node_t *opt_arg_list) {
   if (CONFIG_INT(__RC_WOMBLES__)) {
     if (*(outp - 2) != ']') {
       yyerror("End of mapping not found");
     }
   }
-  CREATE_CALL(*result, F_AGGREGATE_ASSOC, TYPE_MAPPING, expr_list);
+  CREATE_CALL(*result, F_AGGREGATE_ASSOC, TYPE_MAPPING, opt_arg_list);
 }
 
-void rule_expr4_array(parse_node_t **result, parse_node_t *expr_list) {
+void rule_primary_expr_array(parse_node_t **result, parse_node_t *opt_arg_list) {
   if (CONFIG_INT(__RC_WOMBLES__)) {
     if (*(outp - 2) != '}') {
       yyerror("End of array not found");
     }
   }
-  CREATE_CALL(*result, F_AGGREGATE, TYPE_ANY | TYPE_MOD_ARRAY, expr_list);
+  CREATE_CALL(*result, F_AGGREGATE, TYPE_ANY | TYPE_MOD_ARRAY, opt_arg_list);
 }
 
 void rule_function_call_pre(LPC_INT *saved_context, LPC_INT *saved_refs) {
@@ -935,14 +935,14 @@ void rule_function_call_pre(LPC_INT *saved_context, LPC_INT *saved_refs) {
   context |= ARG_LIST;
 }
 
-void rule_function_call_efun(parse_node_t **result, LPC_INT efun_idx, parse_node_t *expr_list, LPC_INT saved_context, LPC_INT saved_refs) {
+void rule_function_call_efun(parse_node_t **result, LPC_INT efun_idx, parse_node_t *opt_arg_list, LPC_INT saved_context, LPC_INT saved_refs) {
   context = saved_context;
-  *result = validate_efun_call(efun_idx, expr_list);
-  *result = check_refs(num_refs - saved_refs, expr_list, *result);
+  *result = validate_efun_call(efun_idx, opt_arg_list);
+  *result = check_refs(num_refs - saved_refs, opt_arg_list, *result);
   num_refs = saved_refs;
 }
 
-void rule_function_call_new(parse_node_t **result, parse_node_t *expr_list, LPC_INT saved_context, LPC_INT saved_refs) {
+void rule_function_call_new(parse_node_t **result, parse_node_t *opt_arg_list, LPC_INT saved_context, LPC_INT saved_refs) {
   ident_hash_elem_t *ihe;
   int f;
 
@@ -950,20 +950,20 @@ void rule_function_call_new(parse_node_t **result, parse_node_t *expr_list, LPC_
   ihe = lookup_ident("clone_object");
 
   if ((f = ihe->dn.simul_num) != -1) {
-    *result = expr_list;
+    *result = opt_arg_list;
     (*result)->kind = NODE_CALL_1;
     (*result)->v.number = F_SIMUL_EFUN;
     (*result)->l.number = f;
     (*result)->type = (SIMUL(f)->type) & ~DECL_MODS;
   } else {
-    *result = validate_efun_call(lookup_predef("clone_object"), expr_list);
+    *result = validate_efun_call(lookup_predef("clone_object"), opt_arg_list);
 #ifdef CAST_CALL_OTHERS
     (*result)->type = TYPE_UNKNOWN;
 #else
     (*result)->type = TYPE_ANY;
 #endif
   }
-  *result = check_refs(num_refs - saved_refs, expr_list, *result);
+  *result = check_refs(num_refs - saved_refs, opt_arg_list, *result);
   num_refs = saved_refs;
 }
 
@@ -1015,12 +1015,12 @@ void rule_function_call_new_class_undef(parse_node_t **result, char *name, parse
   }
 }
 
-void rule_function_call_defined_name(parse_node_t **result, ident_hash_elem_t *ihe, parse_node_t *expr_list, LPC_INT saved_context, LPC_INT saved_refs) {
+void rule_function_call_defined_name(parse_node_t **result, ident_hash_elem_t *ihe, parse_node_t *opt_arg_list, LPC_INT saved_context, LPC_INT saved_refs) {
   int f;
   int i;
 
   context = saved_context;
-  *result = expr_list;
+  *result = opt_arg_list;
   if ((f = ihe->dn.function_num) != -1) {
     if (current_function_context)
       current_function_context->bindable = FP_NOT_BINDABLE;
@@ -1028,14 +1028,14 @@ void rule_function_call_defined_name(parse_node_t **result, ident_hash_elem_t *i
     (*result)->kind = NODE_CALL_1;
     (*result)->v.number = F_CALL_FUNCTION_BY_ADDRESS;
     (*result)->l.number = f;
-    (*result)->type = validate_function_call(f, expr_list->r.expr);
+    (*result)->type = validate_function_call(f, opt_arg_list->r.expr);
   } else if ((f = ihe->dn.simul_num) != -1) {
     (*result)->kind = NODE_CALL_1;
     (*result)->v.number = F_SIMUL_EFUN;
     (*result)->l.number = f;
     (*result)->type = (SIMUL(f)->type) & ~DECL_MODS;
   } else if ((f = ihe->dn.efun_num) != -1) {
-    *result = validate_efun_call(f, expr_list);
+    *result = validate_efun_call(f, opt_arg_list);
   } else if ((i = ihe->dn.local_num) != -1 &&
              (type_of_locals_ptr[i] & ~LOCAL_MODS) == TYPE_FUNCTION) {
     parse_node_t *expr;
@@ -1120,13 +1120,13 @@ void rule_function_call_defined_name(parse_node_t **result, ident_hash_elem_t *i
       (*result)->type = TYPE_ANY;
     }
   }
-  *result = check_refs(num_refs - saved_refs, expr_list, *result);
+  *result = check_refs(num_refs - saved_refs, opt_arg_list, *result);
   num_refs = saved_refs;
 }
 
-void rule_function_call_name(parse_node_t **result, char *name, parse_node_t *expr_list, LPC_INT saved_context, LPC_INT saved_refs) {
+void rule_function_call_name(parse_node_t **result, char *name, parse_node_t *opt_arg_list, LPC_INT saved_context, LPC_INT saved_refs) {
   context = saved_context;
-  *result = expr_list;
+  *result = opt_arg_list;
 
   if (current_function_context)
     current_function_context->bindable = FP_NOT_BINDABLE;
@@ -1164,21 +1164,21 @@ void rule_function_call_name(parse_node_t **result, char *name, parse_node_t *ex
       if (FUNCTION_FLAGS(f) & FUNC_UNDEFINED) {
         (*result)->type = TYPE_ANY;
       } else {
-        (*result)->type = validate_function_call(f, expr_list->r.expr);
+        (*result)->type = validate_function_call(f, opt_arg_list->r.expr);
       }
     }
   }
-  *result = check_refs(num_refs - saved_refs, expr_list, *result);
+  *result = check_refs(num_refs - saved_refs, opt_arg_list, *result);
   num_refs = saved_refs;
   scratch_free(name);
 }
 
-void rule_function_call_indexed(parse_node_t **result, parse_node_t *expr, parse_node_t *idx, parse_node_t *expr_list, LPC_INT saved_context, LPC_INT saved_refs) {
+void rule_function_call_indexed(parse_node_t **result, parse_node_t *expr, parse_node_t *idx, parse_node_t *opt_arg_list, LPC_INT saved_context, LPC_INT saved_refs) {
   parse_node_t *sub_expr;
   parse_node_t *index_expr;
 
   context = saved_context;
-  *result = expr_list;
+  *result = opt_arg_list;
 
   CREATE_BINARY_OP(index_expr, F_INDEX, 0, idx, expr);
   if (exact_types) {
@@ -1212,59 +1212,59 @@ void rule_function_call_indexed(parse_node_t **result, parse_node_t *expr, parse
   sub_expr->v.expr = index_expr;
   sub_expr->r.expr = (*result)->r.expr;
   (*result)->r.expr = sub_expr;
-  *result = check_refs(num_refs - saved_refs, expr_list, *result);
+  *result = check_refs(num_refs - saved_refs, opt_arg_list, *result);
   num_refs = saved_refs;
 }
 
-void rule_function_call_arrow(parse_node_t **result, parse_node_t *expr, char *identifier, parse_node_t *expr_list, LPC_INT saved_context, LPC_INT saved_refs) {
+void rule_function_call_arrow(parse_node_t **result, parse_node_t *expr, char *identifier, parse_node_t *opt_arg_list, LPC_INT saved_context, LPC_INT saved_refs) {
   ident_hash_elem_t *ihe;
   int f;
   parse_node_t *pn1, *pn2;
 
-  expr_list->v.number += 2;
+  opt_arg_list->v.number += 2;
 
   pn1 = new_node_no_line();
   pn1->type = 0;
   pn1->v.expr = expr;
-  pn1->kind = expr_list->v.number;
+  pn1->kind = opt_arg_list->v.number;
 
   pn2 = new_node_no_line();
   pn2->type = 0;
   CREATE_STRING(pn2->v.expr, identifier);
   scratch_free(identifier);
 
-  pn2->r.expr = expr_list->r.expr;
+  pn2->r.expr = opt_arg_list->r.expr;
   pn1->r.expr = pn2;
-  expr_list->r.expr = pn1;
+  opt_arg_list->r.expr = pn1;
 
-  if (!expr_list->l.expr) expr_list->l.expr = pn2;
+  if (!opt_arg_list->l.expr) opt_arg_list->l.expr = pn2;
 
   context = saved_context;
   ihe = lookup_ident("call_other");
 
   if ((f = ihe->dn.simul_num) != -1) {
-    *result = expr_list;
+    *result = opt_arg_list;
     (*result)->kind = NODE_CALL_1;
     (*result)->v.number = F_SIMUL_EFUN;
     (*result)->l.number = f;
     (*result)->type = (SIMUL(f)->type) & ~DECL_MODS;
   } else {
-    *result = validate_efun_call(arrow_efun, expr_list);
+    *result = validate_efun_call(arrow_efun, opt_arg_list);
 #ifdef CAST_CALL_OTHERS
     (*result)->type = TYPE_UNKNOWN;
 #else
     (*result)->type = TYPE_ANY;
 #endif
   }
-  *result = check_refs(num_refs - saved_refs, expr_list, *result);
+  *result = check_refs(num_refs - saved_refs, opt_arg_list, *result);
   num_refs = saved_refs;
 }
 
-void rule_function_call_star(parse_node_t **result, parse_node_t *expr, parse_node_t *expr_list, LPC_INT saved_context, LPC_INT saved_refs) {
+void rule_function_call_star(parse_node_t **result, parse_node_t *expr, parse_node_t *opt_arg_list, LPC_INT saved_context, LPC_INT saved_refs) {
   parse_node_t *sub_expr;
 
   context = saved_context;
-  *result = expr_list;
+  *result = opt_arg_list;
   (*result)->kind = NODE_EFUN;
   (*result)->l.number = (*result)->v.number + 1;
   (*result)->v.number = predefs[evaluate_efun].token;
@@ -1278,7 +1278,7 @@ void rule_function_call_star(parse_node_t **result, parse_node_t *expr, parse_no
   sub_expr->v.expr = expr;
   sub_expr->r.expr = (*result)->r.expr;
   (*result)->r.expr = sub_expr;
-  *result = check_refs(num_refs - saved_refs, expr_list, *result);
+  *result = check_refs(num_refs - saved_refs, opt_arg_list, *result);
   num_refs = saved_refs;
 }
 
@@ -1286,23 +1286,23 @@ void rule_comma_expr(struct parse_node_t **result, struct parse_node_t *expr1, s
   CREATE_TWO_VALUES(*result, expr2->type, pop_value(expr1), expr2);
 }
 
-void rule_expr0_nullish(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_nullish(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   CREATE_NULLISH(*result, expr1, expr2);
 }
 
-void rule_expr0_lor(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_lor(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   CREATE_LAND_LOR(*result, F_LOR, expr1, expr2);
   if (IS_NODE(expr1, NODE_LAND_LOR, F_LOR))
     expr1->kind = NODE_BRANCH_LINK;
 }
 
-void rule_expr0_land(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_land(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   CREATE_LAND_LOR(*result, F_LAND, expr1, expr2);
   if (IS_NODE(expr1, NODE_LAND_LOR, F_LAND))
     expr1->kind = NODE_BRANCH_LINK;
 }
 
-void rule_expr0_or(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_or(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   int t1 = expr1->type, t3 = expr2->type;
   if (is_boolean(expr1) && is_boolean(expr2))
     yywarn("bitwise operation on boolean values.");
@@ -1324,11 +1324,11 @@ void rule_expr0_or(struct parse_node_t **result, struct parse_node_t *expr1, str
   else *result = binary_int_op(expr1, expr2, F_OR, "|");
 }
 
-void rule_expr0_xor(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_xor(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   *result = binary_int_op(expr1, expr2, F_XOR, "^");
 }
 
-void rule_expr0_and(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_and(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   int t1 = expr1->type, t3 = expr2->type;
   if (is_boolean(expr1) && is_boolean(expr2))
     yywarn("bitwise operation on boolean values.");
@@ -1349,7 +1349,7 @@ void rule_expr0_and(struct parse_node_t **result, struct parse_node_t *expr1, st
   } else *result = binary_int_op(expr1, expr2, F_AND, "&");
 }
 
-void rule_expr0_eq(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_eq(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   if (exact_types && !compatible_types2(expr1->type, expr2->type)){
     char buf[256];
     char *end = EndOf(buf);
@@ -1368,7 +1368,7 @@ void rule_expr0_eq(struct parse_node_t **result, struct parse_node_t *expr1, str
   }
 }
 
-void rule_expr0_ne(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_ne(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   if (exact_types && !compatible_types2(expr1->type, expr2->type)){
     char buf[256];
     char *end = EndOf(buf);
@@ -1381,7 +1381,7 @@ void rule_expr0_ne(struct parse_node_t **result, struct parse_node_t *expr1, str
   CREATE_BINARY_OP(*result, F_NE, TYPE_NUMBER, expr1, expr2);
 }
 
-void rule_expr0_order(struct parse_node_t **result, struct parse_node_t *expr1, LPC_INT op, struct parse_node_t *expr2) {
+void rule_expr_order(struct parse_node_t **result, struct parse_node_t *expr1, LPC_INT op, struct parse_node_t *expr2) {
   if (exact_types) {
     int t1 = expr1->type;
     int t3 = expr2->type;
@@ -1420,7 +1420,7 @@ void rule_expr0_order(struct parse_node_t **result, struct parse_node_t *expr1, 
   CREATE_BINARY_OP(*result, op, TYPE_NUMBER, expr1, expr2);
 }
 
-void rule_expr0_lt(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_lt(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   if (exact_types) {
     int t1 = expr1->type, t3 = expr2->type;
 
@@ -1452,15 +1452,15 @@ void rule_expr0_lt(struct parse_node_t **result, struct parse_node_t *expr1, str
   CREATE_BINARY_OP(*result, F_LT, TYPE_NUMBER, expr1, expr2);
 }
 
-void rule_expr0_lsh(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_lsh(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   *result = binary_int_op(expr1, expr2, F_LSH, "<<");
 }
 
-void rule_expr0_rsh(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_rsh(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   *result = binary_int_op(expr1, expr2, F_RSH, ">>");
 }
 
-void rule_expr0_add(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_add(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   int result_type;
 
   if (exact_types) {
@@ -1610,7 +1610,7 @@ void rule_expr0_add(struct parse_node_t **result, struct parse_node_t *expr1, st
   }
 }
 
-void rule_expr0_sub(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_sub(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   int result_type;
 
   if (exact_types) {
@@ -1704,7 +1704,7 @@ void rule_expr0_sub(struct parse_node_t **result, struct parse_node_t *expr1, st
   }
 }
 
-void rule_expr0_mul(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_mul(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   int result_type;
 
   if (exact_types){
@@ -1784,11 +1784,11 @@ void rule_expr0_mul(struct parse_node_t **result, struct parse_node_t *expr1, st
   }
 }
 
-void rule_expr0_mod(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_mod(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   *result = binary_int_op(expr1, expr2, F_MOD, "%");
 }
 
-void rule_expr0_div(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
+void rule_expr_div(struct parse_node_t **result, struct parse_node_t *expr1, struct parse_node_t *expr2) {
   int result_type;
 
   if (exact_types){
@@ -1882,7 +1882,7 @@ void rule_expr0_div(struct parse_node_t **result, struct parse_node_t *expr1, st
   }
 }
 
-void rule_expr0_cast(struct parse_node_t **result, LPC_INT type, struct parse_node_t *expr) {
+void rule_expr_cast(struct parse_node_t **result, LPC_INT type, struct parse_node_t *expr) {
   *result = expr;
   (*result)->type = type;
 
@@ -1903,7 +1903,7 @@ void rule_expr0_cast(struct parse_node_t **result, LPC_INT type, struct parse_no
   }
 }
 
-void rule_expr0_pre_inc(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_expr_pre_inc(struct parse_node_t **result, struct parse_node_t *expr) {
   CREATE_UNARY_OP(*result, F_PRE_INC, 0, expr);
   if (exact_types){
     switch(expr->type){
@@ -1923,7 +1923,7 @@ void rule_expr0_pre_inc(struct parse_node_t **result, struct parse_node_t *expr)
   } else (*result)->type = TYPE_ANY;
 }
 
-void rule_expr0_pre_dec(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_expr_pre_dec(struct parse_node_t **result, struct parse_node_t *expr) {
   CREATE_UNARY_OP(*result, F_PRE_DEC, 0, expr);
   if (exact_types){
     switch(expr->type){
@@ -1943,7 +1943,7 @@ void rule_expr0_pre_dec(struct parse_node_t **result, struct parse_node_t *expr)
   } else (*result)->type = TYPE_ANY;
 }
 
-void rule_expr0_not(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_expr_not(struct parse_node_t **result, struct parse_node_t *expr) {
   if (expr->kind == NODE_NUMBER) {
     *result = expr;
     (*result)->v.number = !((*result)->v.number);
@@ -1952,7 +1952,7 @@ void rule_expr0_not(struct parse_node_t **result, struct parse_node_t *expr) {
   }
 }
 
-void rule_expr0_compl(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_expr_compl(struct parse_node_t **result, struct parse_node_t *expr) {
   if (exact_types && !IS_TYPE(expr->type, TYPE_NUMBER))
     type_error("Bad argument to ~", expr->type);
   if (expr->kind == NODE_NUMBER) {
@@ -1963,7 +1963,7 @@ void rule_expr0_compl(struct parse_node_t **result, struct parse_node_t *expr) {
   }
 }
 
-void rule_expr0_neg(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_expr_neg(struct parse_node_t **result, struct parse_node_t *expr) {
   int result_type;
   if (exact_types){
     int t = expr->type;
@@ -1987,7 +1987,7 @@ void rule_expr0_neg(struct parse_node_t **result, struct parse_node_t *expr) {
   }
 }
 
-void rule_expr0_post_inc(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_expr_post_inc(struct parse_node_t **result, struct parse_node_t *expr) {
   CREATE_UNARY_OP(*result, F_POST_INC, 0, expr);
   (*result)->v.number = F_POST_INC;
   if (exact_types){
@@ -2008,7 +2008,7 @@ void rule_expr0_post_inc(struct parse_node_t **result, struct parse_node_t *expr
   } else (*result)->type = TYPE_ANY;
 }
 
-void rule_expr0_post_dec(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_expr_post_dec(struct parse_node_t **result, struct parse_node_t *expr) {
   CREATE_UNARY_OP(*result, F_POST_DEC, 0, expr);
   if (exact_types){
     switch(expr->type){
@@ -2028,28 +2028,28 @@ void rule_expr0_post_dec(struct parse_node_t **result, struct parse_node_t *expr
   } else (*result)->type = TYPE_ANY;
 }
 
-void rule_expr_list_empty(struct parse_node_t **result) {
+void rule_opt_arg_list_empty(struct parse_node_t **result) {
   CREATE_EXPR_LIST(*result, 0);
 }
 
-void rule_expr_list(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_opt_arg_list(struct parse_node_t **result, struct parse_node_t *expr) {
   CREATE_EXPR_LIST(*result, expr);
 }
 
-void rule_expr_list_node_normal(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_spread_expr_normal(struct parse_node_t **result, struct parse_node_t *expr) {
   CREATE_EXPR_NODE(*result, expr, 0);
 }
 
-void rule_expr_list_node_dots(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_spread_expr_dots(struct parse_node_t **result, struct parse_node_t *expr) {
   CREATE_EXPR_NODE(*result, expr, 1);
 }
 
-void rule_expr_list2_single(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_arg_list_single(struct parse_node_t **result, struct parse_node_t *expr) {
   expr->kind = 1;
   *result = expr;
 }
 
-void rule_expr_list2_multi(struct parse_node_t **result, struct parse_node_t *list, struct parse_node_t *expr) {
+void rule_arg_list_multi(struct parse_node_t **result, struct parse_node_t *list, struct parse_node_t *expr) {
   expr->kind = 0;
   *result = list;
   (*result)->kind++;
@@ -2057,15 +2057,15 @@ void rule_expr_list2_multi(struct parse_node_t **result, struct parse_node_t *li
   (*result)->l.expr = expr;
 }
 
-void rule_expr_list3_empty(struct parse_node_t **result) {
+void rule_opt_pair_list_empty(struct parse_node_t **result) {
   CREATE_EXPR_LIST(*result, 0);
 }
 
-void rule_expr_list3(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_opt_pair_list(struct parse_node_t **result, struct parse_node_t *expr) {
   CREATE_EXPR_LIST(*result, expr);
 }
 
-void rule_expr_list4_single(struct parse_node_t **result, struct parse_node_t *expr) {
+void rule_pair_list_single(struct parse_node_t **result, struct parse_node_t *expr) {
   *result = new_node_no_line();
   (*result)->kind = 2;
   (*result)->v.expr = expr;
@@ -2074,7 +2074,7 @@ void rule_expr_list4_single(struct parse_node_t **result, struct parse_node_t *e
   (*result)->l.expr = *result;
 }
 
-void rule_expr_list4_multi(struct parse_node_t **result, struct parse_node_t *list, struct parse_node_t *expr) {
+void rule_pair_list_multi(struct parse_node_t **result, struct parse_node_t *list, struct parse_node_t *expr) {
   parse_node_t *new_node_item = new_node_no_line();
   new_node_item->kind = 0;
   new_node_item->v.expr = expr;

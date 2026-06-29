@@ -280,19 +280,19 @@ enum yysymbol_kind_t
   YYSYMBOL_constant = 145,                 /* constant  */
   YYSYMBOL_comma_expr = 146,               /* comma_expr  */
   YYSYMBOL_ref = 147,                      /* ref  */
-  YYSYMBOL_expr0 = 148,                    /* expr0  */
+  YYSYMBOL_expr = 148,                     /* expr  */
   YYSYMBOL_return = 149,                   /* return  */
-  YYSYMBOL_expr_list = 150,                /* expr_list  */
-  YYSYMBOL_expr_list_node = 151,           /* expr_list_node  */
-  YYSYMBOL_expr_list2 = 152,               /* expr_list2  */
-  YYSYMBOL_expr_list3 = 153,               /* expr_list3  */
-  YYSYMBOL_expr_list4 = 154,               /* expr_list4  */
+  YYSYMBOL_opt_arg_list = 150,             /* opt_arg_list  */
+  YYSYMBOL_spread_expr = 151,              /* spread_expr  */
+  YYSYMBOL_arg_list = 152,                 /* arg_list  */
+  YYSYMBOL_opt_pair_list = 153,            /* opt_pair_list  */
+  YYSYMBOL_pair_list = 154,                /* pair_list  */
   YYSYMBOL_assoc_pair = 155,               /* assoc_pair  */
   YYSYMBOL_lvalue = 156,                   /* lvalue  */
   YYSYMBOL_l_new_function_open = 157,      /* l_new_function_open  */
   YYSYMBOL_anon_func_header = 158,         /* anon_func_header  */
   YYSYMBOL_dollar_header = 159,            /* dollar_header  */
-  YYSYMBOL_expr4 = 160,                    /* expr4  */
+  YYSYMBOL_primary_expr = 160,             /* primary_expr  */
   YYSYMBOL_expr_or_block = 161,            /* expr_or_block  */
   YYSYMBOL_catch_header = 162,             /* catch_header  */
   YYSYMBOL_catch = 163,                    /* catch  */
@@ -758,14 +758,14 @@ yysymbol_name (yysymbol_kind_t yysymbol)
   "$@5", "do", "$@6", "for", "$@7", "foreach_var", "foreach_vars",
   "foreach", "$@8", "for_expr", "first_for_expr", "switch_header",
   "switch", "switch_block", "case", "case_label", "constant", "comma_expr",
-  "ref", "expr0", "return", "expr_list", "expr_list_node", "expr_list2",
-  "expr_list3", "expr_list4", "assoc_pair", "lvalue",
-  "l_new_function_open", "anon_func_header", "dollar_header", "expr4",
-  "expr_or_block", "catch_header", "catch", "tree", "sscanf",
-  "parse_command", "time_header", "time_expression", "lvalue_list",
-  "string", "string_con1", "string_con2", "class_init", "opt_class_init",
-  "func_call_pre", "function_call", "efun_override", "function_name",
-  "cond", "optional_else_part", YY_NULLPTR
+  "ref", "expr", "return", "opt_arg_list", "spread_expr", "arg_list",
+  "opt_pair_list", "pair_list", "assoc_pair", "lvalue",
+  "l_new_function_open", "anon_func_header", "dollar_header",
+  "primary_expr", "expr_or_block", "catch_header", "catch", "tree",
+  "sscanf", "parse_command", "time_header", "time_expression",
+  "lvalue_list", "string", "string_con1", "string_con2", "class_init",
+  "opt_class_init", "func_call_pre", "function_call", "efun_override",
+  "function_name", "cond", "optional_else_part", YY_NULLPTR
   };
   return yy_sname[yysymbol];
 }
@@ -2654,9 +2654,9 @@ yyreduce:
 #line 2655 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 64: /* new_name: optional_star identifier L_ASSIGN expr0  */
+  case 64: /* new_name: optional_star identifier L_ASSIGN expr  */
 #line 423 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                            { rule_new_name_with_init((yyvsp[-3].number), (yyvsp[-2].string), (yyvsp[-1].number), (yyvsp[0].node)); }
+                                           { rule_new_name_with_init((yyvsp[-3].number), (yyvsp[-2].string), (yyvsp[-1].number), (yyvsp[0].node)); }
 #line 2661 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
@@ -2706,7 +2706,7 @@ yyreduce:
 #line 2707 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 74: /* new_local_def: optional_star new_local_name L_ASSIGN expr0  */
+  case 74: /* new_local_def: optional_star new_local_name L_ASSIGN expr  */
 #line 461 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       (yyval.node) = rule_new_local_def_with_init((yyvsp[-2].string), (yyvsp[-3].number), (yyvsp[-1].number), (yyvsp[0].node));
@@ -2722,7 +2722,7 @@ yyreduce:
 #line 2723 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 76: /* single_new_local_def_with_init: single_new_local_def L_ASSIGN expr0  */
+  case 76: /* single_new_local_def_with_init: single_new_local_def L_ASSIGN expr  */
 #line 475 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       (yyval.node) = rule_single_new_local_def_with_init((yyvsp[-2].number), (yyvsp[-1].number), (yyvsp[0].node));
@@ -2937,7 +2937,7 @@ yyreduce:
 #line 2938 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 107: /* foreach: L_FOREACH '(' foreach_vars L_IN expr0 ')' $@8 statement  */
+  case 107: /* foreach: L_FOREACH '(' foreach_vars L_IN expr ')' $@8 statement  */
 #line 624 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_foreach(&(yyval.decl), &(yyvsp[-5].decl), (yyvsp[0].node), (yyvsp[-7].number));
@@ -3218,7 +3218,7 @@ yyreduce:
 #line 3219 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 143: /* comma_expr: expr0  */
+  case 143: /* comma_expr: expr  */
 #line 793 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       (yyval.node) = (yyvsp[0].node);
@@ -3226,7 +3226,7 @@ yyreduce:
 #line 3227 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 144: /* comma_expr: comma_expr ',' expr0  */
+  case 144: /* comma_expr: comma_expr ',' expr  */
 #line 797 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_comma_expr(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
@@ -3234,234 +3234,234 @@ yyreduce:
 #line 3235 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 146: /* expr0: ref lvalue  */
+  case 146: /* expr: ref lvalue  */
 #line 808 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_ref(&(yyval.node), (yyvsp[0].node));
+      rule_expr_ref(&(yyval.node), (yyvsp[0].node));
     }
 #line 3243 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 147: /* expr0: lvalue L_ASSIGN expr0  */
+  case 147: /* expr: lvalue L_ASSIGN expr  */
 #line 812 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_assign(&(yyval.node), (yyvsp[-2].node), (yyvsp[-1].number), (yyvsp[0].node));
+      rule_expr_assign(&(yyval.node), (yyvsp[-2].node), (yyvsp[-1].number), (yyvsp[0].node));
     }
 #line 3251 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 148: /* expr0: error L_ASSIGN expr0  */
+  case 148: /* expr: error L_ASSIGN expr  */
 #line 816 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_assign_error(&(yyval.node), (yyvsp[0].node));
+      rule_expr_assign_error(&(yyval.node), (yyvsp[0].node));
     }
 #line 3259 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 149: /* expr0: expr0 '?' expr0 ':' expr0  */
+  case 149: /* expr: expr '?' expr ':' expr  */
 #line 820 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_ternary(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_ternary(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3267 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 150: /* expr0: expr0 L_QUESTION_QUESTION expr0  */
+  case 150: /* expr: expr L_QUESTION_QUESTION expr  */
 #line 824 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_nullish(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_nullish(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3275 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 151: /* expr0: expr0 L_LOR expr0  */
+  case 151: /* expr: expr L_LOR expr  */
 #line 828 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_lor(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_lor(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3283 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 152: /* expr0: expr0 L_LAND expr0  */
+  case 152: /* expr: expr L_LAND expr  */
 #line 832 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_land(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_land(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3291 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 153: /* expr0: expr0 '|' expr0  */
+  case 153: /* expr: expr '|' expr  */
 #line 836 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_or(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_or(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3299 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 154: /* expr0: expr0 '^' expr0  */
+  case 154: /* expr: expr '^' expr  */
 #line 840 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_xor(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_xor(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3307 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 155: /* expr0: expr0 '&' expr0  */
+  case 155: /* expr: expr '&' expr  */
 #line 844 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_and(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_and(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3315 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 156: /* expr0: expr0 L_EQ expr0  */
+  case 156: /* expr: expr L_EQ expr  */
 #line 848 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_eq(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_eq(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3323 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 157: /* expr0: expr0 L_NE expr0  */
+  case 157: /* expr: expr L_NE expr  */
 #line 852 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_ne(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_ne(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3331 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 158: /* expr0: expr0 L_ORDER expr0  */
+  case 158: /* expr: expr L_ORDER expr  */
 #line 856 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_order(&(yyval.node), (yyvsp[-2].node), (yyvsp[-1].number), (yyvsp[0].node));
+      rule_expr_order(&(yyval.node), (yyvsp[-2].node), (yyvsp[-1].number), (yyvsp[0].node));
     }
 #line 3339 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 159: /* expr0: expr0 '<' expr0  */
+  case 159: /* expr: expr '<' expr  */
 #line 860 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_lt(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_lt(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3347 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 160: /* expr0: expr0 L_LSH expr0  */
+  case 160: /* expr: expr L_LSH expr  */
 #line 864 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_lsh(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_lsh(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3355 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 161: /* expr0: expr0 L_RSH expr0  */
+  case 161: /* expr: expr L_RSH expr  */
 #line 868 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_rsh(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_rsh(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3363 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 162: /* expr0: expr0 '+' expr0  */
+  case 162: /* expr: expr '+' expr  */
 #line 872 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_add(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_add(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3371 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 163: /* expr0: expr0 '-' expr0  */
+  case 163: /* expr: expr '-' expr  */
 #line 876 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_sub(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_sub(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3379 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 164: /* expr0: expr0 '*' expr0  */
+  case 164: /* expr: expr '*' expr  */
 #line 880 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_mul(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_mul(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3387 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 165: /* expr0: expr0 '%' expr0  */
+  case 165: /* expr: expr '%' expr  */
 #line 884 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_mod(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_mod(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3395 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 166: /* expr0: expr0 '/' expr0  */
+  case 166: /* expr: expr '/' expr  */
 #line 888 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_div(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_expr_div(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3403 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 167: /* expr0: cast expr0  */
+  case 167: /* expr: cast expr  */
 #line 892 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_cast(&(yyval.node), (yyvsp[-1].number), (yyvsp[0].node));
+      rule_expr_cast(&(yyval.node), (yyvsp[-1].number), (yyvsp[0].node));
     }
 #line 3411 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 168: /* expr0: L_INC lvalue  */
+  case 168: /* expr: L_INC lvalue  */
 #line 896 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_pre_inc(&(yyval.node), (yyvsp[0].node));
+      rule_expr_pre_inc(&(yyval.node), (yyvsp[0].node));
     }
 #line 3419 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 169: /* expr0: L_DEC lvalue  */
+  case 169: /* expr: L_DEC lvalue  */
 #line 900 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_pre_dec(&(yyval.node), (yyvsp[0].node));
+      rule_expr_pre_dec(&(yyval.node), (yyvsp[0].node));
     }
 #line 3427 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 170: /* expr0: L_NOT expr0  */
+  case 170: /* expr: L_NOT expr  */
 #line 904 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_not(&(yyval.node), (yyvsp[0].node));
+      rule_expr_not(&(yyval.node), (yyvsp[0].node));
     }
 #line 3435 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 171: /* expr0: '~' expr0  */
+  case 171: /* expr: '~' expr  */
 #line 908 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_compl(&(yyval.node), (yyvsp[0].node));
+      rule_expr_compl(&(yyval.node), (yyvsp[0].node));
     }
 #line 3443 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 172: /* expr0: '-' expr0  */
+  case 172: /* expr: '-' expr  */
 #line 912 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_neg(&(yyval.node), (yyvsp[0].node));
+      rule_expr_neg(&(yyval.node), (yyvsp[0].node));
     }
 #line 3451 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 173: /* expr0: lvalue L_INC  */
+  case 173: /* expr: lvalue L_INC  */
 #line 916 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_post_inc(&(yyval.node), (yyvsp[-1].node));
+      rule_expr_post_inc(&(yyval.node), (yyvsp[-1].node));
     }
 #line 3459 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 174: /* expr0: lvalue L_DEC  */
+  case 174: /* expr: lvalue L_DEC  */
 #line 920 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr0_post_dec(&(yyval.node), (yyvsp[-1].node));
+      rule_expr_post_dec(&(yyval.node), (yyvsp[-1].node));
     }
 #line 3467 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
@@ -3478,103 +3478,103 @@ yyreduce:
 #line 3479 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 183: /* expr_list: %empty  */
+  case 183: /* opt_arg_list: %empty  */
 #line 938 "$REPO_ROOT$/src/compiler/internal/grammar.y"
             {
-      rule_expr_list_empty(&(yyval.node));
+      rule_opt_arg_list_empty(&(yyval.node));
     }
 #line 3487 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 184: /* expr_list: expr_list2  */
+  case 184: /* opt_arg_list: arg_list  */
 #line 942 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list(&(yyval.node), (yyvsp[0].node));
+      rule_opt_arg_list(&(yyval.node), (yyvsp[0].node));
     }
 #line 3495 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 185: /* expr_list: expr_list2 ','  */
+  case 185: /* opt_arg_list: arg_list ','  */
 #line 946 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list(&(yyval.node), (yyvsp[-1].node));
+      rule_opt_arg_list(&(yyval.node), (yyvsp[-1].node));
     }
 #line 3503 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 186: /* expr_list_node: expr0  */
+  case 186: /* spread_expr: expr  */
 #line 953 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list_node_normal(&(yyval.node), (yyvsp[0].node));
+      rule_spread_expr_normal(&(yyval.node), (yyvsp[0].node));
     }
 #line 3511 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 187: /* expr_list_node: expr0 L_DOT_DOT_DOT  */
+  case 187: /* spread_expr: expr L_DOT_DOT_DOT  */
 #line 957 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list_node_dots(&(yyval.node), (yyvsp[-1].node));
+      rule_spread_expr_dots(&(yyval.node), (yyvsp[-1].node));
     }
 #line 3519 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 188: /* expr_list2: expr_list_node  */
+  case 188: /* arg_list: spread_expr  */
 #line 964 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list2_single(&(yyval.node), (yyvsp[0].node));
+      rule_arg_list_single(&(yyval.node), (yyvsp[0].node));
     }
 #line 3527 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 189: /* expr_list2: expr_list2 ',' expr_list_node  */
+  case 189: /* arg_list: arg_list ',' spread_expr  */
 #line 968 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list2_multi(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_arg_list_multi(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3535 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 190: /* expr_list3: %empty  */
+  case 190: /* opt_pair_list: %empty  */
 #line 975 "$REPO_ROOT$/src/compiler/internal/grammar.y"
             {
-      rule_expr_list3_empty(&(yyval.node));
+      rule_opt_pair_list_empty(&(yyval.node));
     }
 #line 3543 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 191: /* expr_list3: expr_list4  */
+  case 191: /* opt_pair_list: pair_list  */
 #line 979 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list3(&(yyval.node), (yyvsp[0].node));
+      rule_opt_pair_list(&(yyval.node), (yyvsp[0].node));
     }
 #line 3551 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 192: /* expr_list3: expr_list4 ','  */
+  case 192: /* opt_pair_list: pair_list ','  */
 #line 983 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list3(&(yyval.node), (yyvsp[-1].node));
+      rule_opt_pair_list(&(yyval.node), (yyvsp[-1].node));
     }
 #line 3559 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 193: /* expr_list4: assoc_pair  */
+  case 193: /* pair_list: assoc_pair  */
 #line 990 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list4_single(&(yyval.node), (yyvsp[0].node));
+      rule_pair_list_single(&(yyval.node), (yyvsp[0].node));
     }
 #line 3567 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 194: /* expr_list4: expr_list4 ',' assoc_pair  */
+  case 194: /* pair_list: pair_list ',' assoc_pair  */
 #line 994 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr_list4_multi(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
+      rule_pair_list_multi(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
     }
 #line 3575 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 195: /* assoc_pair: expr0 ':' expr0  */
+  case 195: /* assoc_pair: expr ':' expr  */
 #line 1001 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_assoc_pair(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].node));
@@ -3582,7 +3582,7 @@ yyreduce:
 #line 3583 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 196: /* lvalue: expr4  */
+  case 196: /* lvalue: primary_expr  */
 #line 1008 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       (yyval.node) = rule_lvalue((yyvsp[0].node));
@@ -3601,7 +3601,7 @@ yyreduce:
   case 199: /* anon_func_header: L_BASIC_TYPE  */
 #line 1023 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_anon_func_pre(&(yyval.func_block), (yyvsp[0].number));
+      rule_primary_expr_anon_func_pre(&(yyval.func_block), (yyvsp[0].number));
     }
 #line 3607 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
@@ -3609,28 +3609,28 @@ yyreduce:
   case 200: /* dollar_header: '$' '('  */
 #line 1030 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_dollar_pre(&(yyval.contextp));
+      rule_primary_expr_dollar_pre(&(yyval.contextp));
     }
 #line 3615 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 202: /* expr4: L_DEFINED_NAME  */
+  case 202: /* primary_expr: L_DEFINED_NAME  */
 #line 1038 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_defined_name(&(yyval.node), (yyvsp[0].ihe));
+      rule_primary_expr_defined_name(&(yyval.node), (yyvsp[0].ihe));
     }
 #line 3623 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 203: /* expr4: L_IDENTIFIER  */
+  case 203: /* primary_expr: L_IDENTIFIER  */
 #line 1042 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_identifier(&(yyval.node), (yyvsp[0].string));
+      rule_primary_expr_identifier(&(yyval.node), (yyvsp[0].string));
     }
 #line 3631 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 204: /* expr4: L_PARAMETER  */
+  case 204: /* primary_expr: L_PARAMETER  */
 #line 1046 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       CREATE_PARAMETER((yyval.node), TYPE_ANY, (yyvsp[0].number));
@@ -3638,119 +3638,119 @@ yyreduce:
 #line 3639 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 205: /* expr4: dollar_header comma_expr ')'  */
+  case 205: /* primary_expr: dollar_header comma_expr ')'  */
 #line 1050 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_dollar_expr(&(yyval.node), (yyvsp[-2].contextp), (yyvsp[-1].node));
+      rule_primary_expr_dollar_expr(&(yyval.node), (yyvsp[-2].contextp), (yyvsp[-1].node));
     }
 #line 3647 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 206: /* expr4: expr4 L_ARROW identifier  */
+  case 206: /* primary_expr: primary_expr L_ARROW identifier  */
 #line 1054 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_member_arrow(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].string));
+      rule_primary_expr_member_arrow(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].string));
     }
 #line 3655 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 207: /* expr4: expr4 L_DOT identifier  */
+  case 207: /* primary_expr: primary_expr L_DOT identifier  */
 #line 1058 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_member_dot(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].string));
+      rule_primary_expr_member_dot(&(yyval.node), (yyvsp[-2].node), (yyvsp[0].string));
     }
 #line 3663 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 208: /* expr4: expr4 '[' comma_expr L_RANGE comma_expr ']'  */
+  case 208: /* primary_expr: primary_expr '[' comma_expr L_RANGE comma_expr ']'  */
 #line 1062 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_range_nn(&(yyval.node), (yyvsp[-5].node), (yyvsp[-3].node), (yyvsp[-1].node));
+      rule_primary_expr_range_nn(&(yyval.node), (yyvsp[-5].node), (yyvsp[-3].node), (yyvsp[-1].node));
     }
 #line 3671 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 209: /* expr4: expr4 '[' '<' comma_expr L_RANGE comma_expr ']'  */
+  case 209: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE comma_expr ']'  */
 #line 1066 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_range_rn(&(yyval.node), (yyvsp[-6].node), (yyvsp[-3].node), (yyvsp[-1].node));
+      rule_primary_expr_range_rn(&(yyval.node), (yyvsp[-6].node), (yyvsp[-3].node), (yyvsp[-1].node));
     }
 #line 3679 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 210: /* expr4: expr4 '[' '<' comma_expr L_RANGE '<' comma_expr ']'  */
+  case 210: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE '<' comma_expr ']'  */
 #line 1070 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_range_rr(&(yyval.node), (yyvsp[-7].node), (yyvsp[-4].node), (yyvsp[-1].node));
+      rule_primary_expr_range_rr(&(yyval.node), (yyvsp[-7].node), (yyvsp[-4].node), (yyvsp[-1].node));
     }
 #line 3687 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 211: /* expr4: expr4 '[' comma_expr L_RANGE '<' comma_expr ']'  */
+  case 211: /* primary_expr: primary_expr '[' comma_expr L_RANGE '<' comma_expr ']'  */
 #line 1074 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_range_nr(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-1].node));
+      rule_primary_expr_range_nr(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-1].node));
     }
 #line 3695 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 212: /* expr4: expr4 '[' comma_expr L_RANGE ']'  */
+  case 212: /* primary_expr: primary_expr '[' comma_expr L_RANGE ']'  */
 #line 1078 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_range_ne(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node));
+      rule_primary_expr_range_ne(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node));
     }
 #line 3703 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 213: /* expr4: expr4 '[' '<' comma_expr L_RANGE ']'  */
+  case 213: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE ']'  */
 #line 1082 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_range_re(&(yyval.node), (yyvsp[-5].node), (yyvsp[-2].node));
+      rule_primary_expr_range_re(&(yyval.node), (yyvsp[-5].node), (yyvsp[-2].node));
     }
 #line 3711 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 214: /* expr4: expr4 '[' L_RANGE '<' comma_expr ']'  */
+  case 214: /* primary_expr: primary_expr '[' L_RANGE '<' comma_expr ']'  */
 #line 1086 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_range_nr(&(yyval.node), (yyvsp[-5].node), 0, (yyvsp[-1].node));
+      rule_primary_expr_range_nr(&(yyval.node), (yyvsp[-5].node), 0, (yyvsp[-1].node));
     }
 #line 3719 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 215: /* expr4: expr4 '[' '<' comma_expr L_RANGE '<' expr0 ']'  */
+  case 215: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE '<' expr ']'  */
 #line 1090 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_range_rr(&(yyval.node), (yyvsp[-7].node), (yyvsp[-4].node), (yyvsp[-1].node));
+      rule_primary_expr_range_rr(&(yyval.node), (yyvsp[-7].node), (yyvsp[-4].node), (yyvsp[-1].node));
     }
 #line 3727 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 216: /* expr4: expr4 '[' '<' comma_expr L_RANGE expr0 ']'  */
+  case 216: /* primary_expr: primary_expr '[' '<' comma_expr L_RANGE expr ']'  */
 #line 1094 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_range_rn(&(yyval.node), (yyvsp[-6].node), (yyvsp[-3].node), (yyvsp[-1].node));
+      rule_primary_expr_range_rn(&(yyval.node), (yyvsp[-6].node), (yyvsp[-3].node), (yyvsp[-1].node));
     }
 #line 3735 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 217: /* expr4: expr4 '[' '<' comma_expr ']'  */
+  case 217: /* primary_expr: primary_expr '[' '<' comma_expr ']'  */
 #line 1098 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_index_r(&(yyval.node), (yyvsp[-4].node), (yyvsp[-1].node));
+      rule_primary_expr_index_r(&(yyval.node), (yyvsp[-4].node), (yyvsp[-1].node));
     }
 #line 3743 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 218: /* expr4: expr4 '[' comma_expr ']'  */
+  case 218: /* primary_expr: primary_expr '[' comma_expr ']'  */
 #line 1102 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_index(&(yyval.node), (yyvsp[-3].node), (yyvsp[-1].node));
+      rule_primary_expr_index(&(yyval.node), (yyvsp[-3].node), (yyvsp[-1].node));
     }
 #line 3751 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 220: /* expr4: '(' comma_expr ')'  */
+  case 220: /* primary_expr: '(' comma_expr ')'  */
 #line 1107 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       (yyval.node) = (yyvsp[-1].node);
@@ -3758,50 +3758,50 @@ yyreduce:
 #line 3759 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 223: /* expr4: anon_func_header '(' argument ')' block  */
+  case 223: /* primary_expr: anon_func_header '(' argument ')' block  */
 #line 1113 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_anon_func(&(yyval.node), &(yyvsp[-4].func_block), &(yyvsp[-2].argument), &(yyvsp[0].decl));
+      rule_primary_expr_anon_func(&(yyval.node), &(yyvsp[-4].func_block), &(yyvsp[-2].argument), &(yyvsp[0].decl));
     }
 #line 3767 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 224: /* expr4: l_new_function_open ':' ')'  */
+  case 224: /* primary_expr: l_new_function_open ':' ')'  */
 #line 1117 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_functional_1(&(yyval.node), (yyvsp[-2].number));
+      rule_primary_expr_functional_1(&(yyval.node), (yyvsp[-2].number));
     }
 #line 3775 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 225: /* expr4: l_new_function_open ',' expr_list2 ':' ')'  */
+  case 225: /* primary_expr: l_new_function_open ',' arg_list ':' ')'  */
 #line 1121 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_functional_2(&(yyval.node), (yyvsp[-4].number), (yyvsp[-2].node));
+      rule_primary_expr_functional_2(&(yyval.node), (yyvsp[-4].number), (yyvsp[-2].node));
     }
 #line 3783 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 226: /* expr4: L_FUNCTION_OPEN comma_expr ':' ')'  */
+  case 226: /* primary_expr: L_FUNCTION_OPEN comma_expr ':' ')'  */
 #line 1125 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_functional_3(&(yyval.node), (yyvsp[-2].node));
+      rule_primary_expr_functional_3(&(yyval.node), (yyvsp[-2].node));
     }
 #line 3791 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 227: /* expr4: L_MAPPING_OPEN expr_list3 ']' ')'  */
+  case 227: /* primary_expr: L_MAPPING_OPEN opt_pair_list ']' ')'  */
 #line 1129 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_mapping(&(yyval.node), (yyvsp[-2].node));
+      rule_primary_expr_mapping(&(yyval.node), (yyvsp[-2].node));
     }
 #line 3799 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 228: /* expr4: L_ARRAY_OPEN expr_list '}' ')'  */
+  case 228: /* primary_expr: L_ARRAY_OPEN opt_arg_list '}' ')'  */
 #line 1133 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
-      rule_expr4_array(&(yyval.node), (yyvsp[-2].node));
+      rule_primary_expr_array(&(yyval.node), (yyvsp[-2].node));
     }
 #line 3807 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
@@ -3855,15 +3855,15 @@ yyreduce:
 #line 3856 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 235: /* sscanf: L_SSCANF '(' expr0 ',' expr0 lvalue_list ')'  */
+  case 235: /* sscanf: L_SSCANF '(' expr ',' expr lvalue_list ')'  */
 #line 1174 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                               { rule_sscanf(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[-1].node)); }
+                                             { rule_sscanf(&(yyval.node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[-1].node)); }
 #line 3862 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 236: /* parse_command: L_PARSE_COMMAND '(' expr0 ',' expr0 ',' expr0 lvalue_list ')'  */
+  case 236: /* parse_command: L_PARSE_COMMAND '(' expr ',' expr ',' expr lvalue_list ')'  */
 #line 1178 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                                                                { rule_parse_command(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[-1].node)); }
+                                                             { rule_parse_command(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-2].node), (yyvsp[-1].node)); }
 #line 3868 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
@@ -3924,9 +3924,9 @@ yyreduce:
 #line 3925 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 247: /* class_init: identifier ':' expr0  */
+  case 247: /* class_init: identifier ':' expr  */
 #line 1225 "$REPO_ROOT$/src/compiler/internal/grammar.y"
-                       { (yyval.node) = rule_class_init((yyvsp[-2].string), (yyvsp[0].node)); }
+                      { (yyval.node) = rule_class_init((yyvsp[-2].string), (yyvsp[0].node)); }
 #line 3931 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
@@ -3950,7 +3950,7 @@ yyreduce:
 #line 3951 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 251: /* function_call: efun_override func_call_pre expr_list ')'  */
+  case 251: /* function_call: efun_override func_call_pre opt_arg_list ')'  */
 #line 1243 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_function_call_efun(&(yyval.node), (yyvsp[-3].number), (yyvsp[-1].node), (yyvsp[-2].func_call_pre).saved_context, (yyvsp[-2].func_call_pre).saved_refs);
@@ -3958,7 +3958,7 @@ yyreduce:
 #line 3959 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 252: /* function_call: L_NEW func_call_pre expr_list ')'  */
+  case 252: /* function_call: L_NEW func_call_pre opt_arg_list ')'  */
 #line 1247 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_function_call_new(&(yyval.node), (yyvsp[-1].node), (yyvsp[-2].func_call_pre).saved_context, (yyvsp[-2].func_call_pre).saved_refs);
@@ -3982,7 +3982,7 @@ yyreduce:
 #line 3983 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 255: /* function_call: L_DEFINED_NAME func_call_pre expr_list ')'  */
+  case 255: /* function_call: L_DEFINED_NAME func_call_pre opt_arg_list ')'  */
 #line 1259 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_function_call_defined_name(&(yyval.node), (yyvsp[-3].ihe), (yyvsp[-1].node), (yyvsp[-2].func_call_pre).saved_context, (yyvsp[-2].func_call_pre).saved_refs);
@@ -3990,7 +3990,7 @@ yyreduce:
 #line 3991 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 256: /* function_call: function_name func_call_pre expr_list ')'  */
+  case 256: /* function_call: function_name func_call_pre opt_arg_list ')'  */
 #line 1263 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_function_call_name(&(yyval.node), (yyvsp[-3].string), (yyvsp[-1].node), (yyvsp[-2].func_call_pre).saved_context, (yyvsp[-2].func_call_pre).saved_refs);
@@ -3998,7 +3998,7 @@ yyreduce:
 #line 3999 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 257: /* function_call: expr4 '[' comma_expr ']' func_call_pre expr_list ')'  */
+  case 257: /* function_call: primary_expr '[' comma_expr ']' func_call_pre opt_arg_list ')'  */
 #line 1267 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_function_call_indexed(&(yyval.node), (yyvsp[-6].node), (yyvsp[-4].node), (yyvsp[-1].node), (yyvsp[-2].func_call_pre).saved_context, (yyvsp[-2].func_call_pre).saved_refs);
@@ -4006,7 +4006,7 @@ yyreduce:
 #line 4007 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 258: /* function_call: expr4 L_ARROW identifier func_call_pre expr_list ')'  */
+  case 258: /* function_call: primary_expr L_ARROW identifier func_call_pre opt_arg_list ')'  */
 #line 1271 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_function_call_arrow(&(yyval.node), (yyvsp[-5].node), (yyvsp[-3].string), (yyvsp[-1].node), (yyvsp[-2].func_call_pre).saved_context, (yyvsp[-2].func_call_pre).saved_refs);
@@ -4014,7 +4014,7 @@ yyreduce:
 #line 4015 "$REPO_ROOT$/build/src/grammar.autogen.cc"
     break;
 
-  case 259: /* function_call: '(' '*' comma_expr ')' func_call_pre expr_list ')'  */
+  case 259: /* function_call: '(' '*' comma_expr ')' func_call_pre opt_arg_list ')'  */
 #line 1275 "$REPO_ROOT$/src/compiler/internal/grammar.y"
     {
       rule_function_call_star(&(yyval.node), (yyvsp[-4].node), (yyvsp[-1].node), (yyvsp[-2].func_call_pre).saved_context, (yyvsp[-2].func_call_pre).saved_refs);

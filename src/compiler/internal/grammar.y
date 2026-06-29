@@ -197,13 +197,13 @@ int yyparse (void);
 
 /* The following return a parse node */
 %type <node> optional_default_arg_value
-%type <node> number real string expr0 comma_expr for_expr sscanf catch
-%type <node> parse_command time_expression expr_list expr_list2 expr_list3
-%type <node> expr_list4 assoc_pair expr4 lvalue function_call lvalue_list
+%type <node> number real string expr comma_expr for_expr sscanf catch
+%type <node> parse_command time_expression opt_arg_list arg_list opt_pair_list
+%type <node> pair_list assoc_pair primary_expr lvalue function_call lvalue_list
 %type <node> new_local_def statement while cond do switch case
 %type <node> return optional_else_part block_or_semi
 %type <node> case_label switch_block
-%type <node> expr_list_node expr_or_block
+%type <node> spread_expr expr_or_block
 %type <node> single_new_local_def_with_init
 %type <node> class_init opt_class_init all def function
 %type <node> program modifier_change inheritance type_decl
@@ -420,7 +420,7 @@ name_list:
 
 new_name:
   optional_star identifier                 { rule_new_name($1, $2); }
-  | optional_star identifier L_ASSIGN expr0 { rule_new_name_with_init($1, $2, $3, $4); }
+  | optional_star identifier L_ASSIGN expr { rule_new_name_with_init($1, $2, $3, $4); }
 ;
 
 block:
@@ -457,7 +457,7 @@ new_local_def:
     {
       $$ = rule_new_local_def($2, $1);
     }
-  | optional_star new_local_name L_ASSIGN expr0
+  | optional_star new_local_name L_ASSIGN expr
     {
       $$ = rule_new_local_def_with_init($2, $1, $3, $4);
     }
@@ -471,7 +471,7 @@ single_new_local_def:
 ;
 
 single_new_local_def_with_init:
-  single_new_local_def L_ASSIGN expr0
+  single_new_local_def L_ASSIGN expr
     {
       $$ = rule_single_new_local_def_with_init($1, $2, $3);
     }
@@ -616,7 +616,7 @@ foreach_vars:
 ;
 
 foreach:
-  L_FOREACH '(' foreach_vars L_IN expr0 ')'
+  L_FOREACH '(' foreach_vars L_IN expr ')'
     {
       rule_foreach_pre(&$3, $5, &$<number>1);
     }
@@ -789,11 +789,11 @@ constant:
 ;
 
 comma_expr:
-  expr0
+  expr
     {
       $$ = $1;
     }
-  | comma_expr ',' expr0
+  | comma_expr ',' expr
     {
       rule_comma_expr(&$$, $1, $3);
     }
@@ -803,124 +803,124 @@ ref:
   L_REF
 ;
 
-expr0:
+expr:
   ref lvalue
     {
-      rule_expr0_ref(&$$, $2);
+      rule_expr_ref(&$$, $2);
     }
-  | lvalue L_ASSIGN expr0
+  | lvalue L_ASSIGN expr
     {
-      rule_expr0_assign(&$$, $1, $2, $3);
+      rule_expr_assign(&$$, $1, $2, $3);
     }
-  | error L_ASSIGN expr0
+  | error L_ASSIGN expr
     {
-      rule_expr0_assign_error(&$$, $3);
+      rule_expr_assign_error(&$$, $3);
     }
-  | expr0 '?' expr0 ':' expr0 %prec '?'
+  | expr '?' expr ':' expr %prec '?'
     {
-      rule_expr0_ternary(&$$, $1, $3, $5);
+      rule_expr_ternary(&$$, $1, $3, $5);
     }
-  | expr0 L_QUESTION_QUESTION expr0
+  | expr L_QUESTION_QUESTION expr
     {
-      rule_expr0_nullish(&$$, $1, $3);
+      rule_expr_nullish(&$$, $1, $3);
     }
-  | expr0 L_LOR expr0
+  | expr L_LOR expr
     {
-      rule_expr0_lor(&$$, $1, $3);
+      rule_expr_lor(&$$, $1, $3);
     }
-  | expr0 L_LAND expr0
+  | expr L_LAND expr
     {
-      rule_expr0_land(&$$, $1, $3);
+      rule_expr_land(&$$, $1, $3);
     }
-  | expr0 '|' expr0
+  | expr '|' expr
     {
-      rule_expr0_or(&$$, $1, $3);
+      rule_expr_or(&$$, $1, $3);
     }
-  | expr0 '^' expr0
+  | expr '^' expr
     {
-      rule_expr0_xor(&$$, $1, $3);
+      rule_expr_xor(&$$, $1, $3);
     }
-  | expr0 '&' expr0
+  | expr '&' expr
     {
-      rule_expr0_and(&$$, $1, $3);
+      rule_expr_and(&$$, $1, $3);
     }
-  | expr0 L_EQ expr0
+  | expr L_EQ expr
     {
-      rule_expr0_eq(&$$, $1, $3);
+      rule_expr_eq(&$$, $1, $3);
     }
-  | expr0 L_NE expr0
+  | expr L_NE expr
     {
-      rule_expr0_ne(&$$, $1, $3);
+      rule_expr_ne(&$$, $1, $3);
     }
-  | expr0 L_ORDER expr0
+  | expr L_ORDER expr
     {
-      rule_expr0_order(&$$, $1, $2, $3);
+      rule_expr_order(&$$, $1, $2, $3);
     }
-  | expr0 '<' expr0
+  | expr '<' expr
     {
-      rule_expr0_lt(&$$, $1, $3);
+      rule_expr_lt(&$$, $1, $3);
     }
-  | expr0 L_LSH expr0
+  | expr L_LSH expr
     {
-      rule_expr0_lsh(&$$, $1, $3);
+      rule_expr_lsh(&$$, $1, $3);
     }
-  | expr0 L_RSH expr0
+  | expr L_RSH expr
     {
-      rule_expr0_rsh(&$$, $1, $3);
+      rule_expr_rsh(&$$, $1, $3);
     }
-  | expr0 '+' expr0
+  | expr '+' expr
     {
-      rule_expr0_add(&$$, $1, $3);
+      rule_expr_add(&$$, $1, $3);
     }
-  | expr0 '-' expr0
+  | expr '-' expr
     {
-      rule_expr0_sub(&$$, $1, $3);
+      rule_expr_sub(&$$, $1, $3);
     }
-  | expr0 '*' expr0
+  | expr '*' expr
     {
-      rule_expr0_mul(&$$, $1, $3);
+      rule_expr_mul(&$$, $1, $3);
     }
-  | expr0 '%' expr0
+  | expr '%' expr
     {
-      rule_expr0_mod(&$$, $1, $3);
+      rule_expr_mod(&$$, $1, $3);
     }
-  | expr0 '/' expr0
+  | expr '/' expr
     {
-      rule_expr0_div(&$$, $1, $3);
+      rule_expr_div(&$$, $1, $3);
     }
-  | cast expr0  %prec L_NOT
+  | cast expr  %prec L_NOT
     {
-      rule_expr0_cast(&$$, $1, $2);
+      rule_expr_cast(&$$, $1, $2);
     }
   | L_INC lvalue  %prec L_NOT
     {
-      rule_expr0_pre_inc(&$$, $2);
+      rule_expr_pre_inc(&$$, $2);
     }
   | L_DEC lvalue  %prec L_NOT
     {
-      rule_expr0_pre_dec(&$$, $2);
+      rule_expr_pre_dec(&$$, $2);
     }
-  | L_NOT expr0
+  | L_NOT expr
     {
-      rule_expr0_not(&$$, $2);
+      rule_expr_not(&$$, $2);
     }
-  | '~' expr0
+  | '~' expr
     {
-      rule_expr0_compl(&$$, $2);
+      rule_expr_compl(&$$, $2);
     }
-  | '-' expr0  %prec L_NOT
+  | '-' expr  %prec L_NOT
     {
-      rule_expr0_neg(&$$, $2);
+      rule_expr_neg(&$$, $2);
     }
   | lvalue L_INC
     {
-      rule_expr0_post_inc(&$$, $1);
+      rule_expr_post_inc(&$$, $1);
     }
   | lvalue L_DEC
     {
-      rule_expr0_post_dec(&$$, $1);
+      rule_expr_post_dec(&$$, $1);
     }
-  | expr4
+  | primary_expr
   | sscanf
   | parse_command
   | time_expression
@@ -933,78 +933,78 @@ return:
   | L_RETURN comma_expr ';' { rule_return_expr(&$$, $2); }
 ;
 
-expr_list:
+opt_arg_list:
   /* empty */
      %empty {
-      rule_expr_list_empty(&$$);
+      rule_opt_arg_list_empty(&$$);
     }
-  | expr_list2
+  | arg_list
     {
-      rule_expr_list(&$$, $1);
+      rule_opt_arg_list(&$$, $1);
     }
-  |   expr_list2 ','
+  |   arg_list ','
     {
-      rule_expr_list(&$$, $1);
+      rule_opt_arg_list(&$$, $1);
     }
 ;
 
-expr_list_node:
-  expr0
+spread_expr:
+  expr
     {
-      rule_expr_list_node_normal(&$$, $1);
+      rule_spread_expr_normal(&$$, $1);
     }
-  | expr0 L_DOT_DOT_DOT
+  | expr L_DOT_DOT_DOT
     {
-      rule_expr_list_node_dots(&$$, $1);
-    }
-;
-
-expr_list2:
-  expr_list_node
-    {
-      rule_expr_list2_single(&$$, $1);
-    }
-  | expr_list2 ',' expr_list_node
-    {
-      rule_expr_list2_multi(&$$, $1, $3);
+      rule_spread_expr_dots(&$$, $1);
     }
 ;
 
-expr_list3:
+arg_list:
+  spread_expr
+    {
+      rule_arg_list_single(&$$, $1);
+    }
+  | arg_list ',' spread_expr
+    {
+      rule_arg_list_multi(&$$, $1, $3);
+    }
+;
+
+opt_pair_list:
   /* empty */
      %empty {
-      rule_expr_list3_empty(&$$);
+      rule_opt_pair_list_empty(&$$);
     }
-  | expr_list4
+  | pair_list
     {
-      rule_expr_list3(&$$, $1);
+      rule_opt_pair_list(&$$, $1);
     }
-  | expr_list4 ','
+  | pair_list ','
     {
-      rule_expr_list3(&$$, $1);
+      rule_opt_pair_list(&$$, $1);
     }
 ;
 
-expr_list4:
+pair_list:
   assoc_pair
     {
-      rule_expr_list4_single(&$$, $1);
+      rule_pair_list_single(&$$, $1);
     }
-  | expr_list4 ',' assoc_pair
+  | pair_list ',' assoc_pair
     {
-      rule_expr_list4_multi(&$$, $1, $3);
+      rule_pair_list_multi(&$$, $1, $3);
     }
 ;
 
 assoc_pair:
-  expr0 ':' expr0
+  expr ':' expr
     {
       rule_assoc_pair(&$$, $1, $3);
     }
 ;
 
 lvalue:
-  expr4
+  primary_expr
     {
       $$ = rule_lvalue($1);
     }
@@ -1021,26 +1021,26 @@ l_new_function_open:
 anon_func_header:
   L_BASIC_TYPE
     {
-      rule_expr4_anon_func_pre(&$$, $1);
+      rule_primary_expr_anon_func_pre(&$$, $1);
     }
 ;
 
 dollar_header:
   '$' '('
     {
-      rule_expr4_dollar_pre(&$$);
+      rule_primary_expr_dollar_pre(&$$);
     }
 ;
 
-expr4:
+primary_expr:
   function_call
   | L_DEFINED_NAME
     {
-      rule_expr4_defined_name(&$$, $1);
+      rule_primary_expr_defined_name(&$$, $1);
     }
   | L_IDENTIFIER
     {
-      rule_expr4_identifier(&$$, $1);
+      rule_primary_expr_identifier(&$$, $1);
     }
   | L_PARAMETER
     {
@@ -1048,59 +1048,59 @@ expr4:
     }
   | dollar_header comma_expr ')'
     {
-      rule_expr4_dollar_expr(&$$, $1, $2);
+      rule_primary_expr_dollar_expr(&$$, $1, $2);
     }
-  | expr4 L_ARROW identifier
+  | primary_expr L_ARROW identifier
     {
-      rule_expr4_member_arrow(&$$, $1, $3);
+      rule_primary_expr_member_arrow(&$$, $1, $3);
     }
-  | expr4 L_DOT identifier
+  | primary_expr L_DOT identifier
     {
-      rule_expr4_member_dot(&$$, $1, $3);
+      rule_primary_expr_member_dot(&$$, $1, $3);
     }
-  | expr4 '[' comma_expr L_RANGE comma_expr ']'
+  | primary_expr '[' comma_expr L_RANGE comma_expr ']'
     {
-      rule_expr4_range_nn(&$$, $1, $3, $5);
+      rule_primary_expr_range_nn(&$$, $1, $3, $5);
     }
-  | expr4 '[' '<' comma_expr L_RANGE comma_expr ']'
+  | primary_expr '[' '<' comma_expr L_RANGE comma_expr ']'
     {
-      rule_expr4_range_rn(&$$, $1, $4, $6);
+      rule_primary_expr_range_rn(&$$, $1, $4, $6);
     }
-  | expr4 '[' '<' comma_expr L_RANGE '<' comma_expr ']'
+  | primary_expr '[' '<' comma_expr L_RANGE '<' comma_expr ']'
     {
-      rule_expr4_range_rr(&$$, $1, $4, $7);
+      rule_primary_expr_range_rr(&$$, $1, $4, $7);
     }
-  | expr4 '[' comma_expr L_RANGE '<' comma_expr ']'
+  | primary_expr '[' comma_expr L_RANGE '<' comma_expr ']'
     {
-      rule_expr4_range_nr(&$$, $1, $3, $6);
+      rule_primary_expr_range_nr(&$$, $1, $3, $6);
     }
-  | expr4 '[' comma_expr L_RANGE ']'
+  | primary_expr '[' comma_expr L_RANGE ']'
     {
-      rule_expr4_range_ne(&$$, $1, $3);
+      rule_primary_expr_range_ne(&$$, $1, $3);
     }
-  | expr4 '[' '<' comma_expr L_RANGE ']'
+  | primary_expr '[' '<' comma_expr L_RANGE ']'
     {
-      rule_expr4_range_re(&$$, $1, $4);
+      rule_primary_expr_range_re(&$$, $1, $4);
     }
-  | expr4 '[' L_RANGE '<' comma_expr ']'
+  | primary_expr '[' L_RANGE '<' comma_expr ']'
     {
-      rule_expr4_range_nr(&$$, $1, 0, $5);
+      rule_primary_expr_range_nr(&$$, $1, 0, $5);
     }
-  | expr4 '[' '<' comma_expr L_RANGE '<' expr0 ']'
+  | primary_expr '[' '<' comma_expr L_RANGE '<' expr ']'
     {
-      rule_expr4_range_rr(&$$, $1, $4, $7);
+      rule_primary_expr_range_rr(&$$, $1, $4, $7);
     }
-  | expr4 '[' '<' comma_expr L_RANGE expr0 ']'
+  | primary_expr '[' '<' comma_expr L_RANGE expr ']'
     {
-      rule_expr4_range_rn(&$$, $1, $4, $6);
+      rule_primary_expr_range_rn(&$$, $1, $4, $6);
     }
-  | expr4 '[' '<' comma_expr ']'
+  | primary_expr '[' '<' comma_expr ']'
     {
-      rule_expr4_index_r(&$$, $1, $4);
+      rule_primary_expr_index_r(&$$, $1, $4);
     }
-  | expr4 '[' comma_expr ']'
+  | primary_expr '[' comma_expr ']'
     {
-      rule_expr4_index(&$$, $1, $3);
+      rule_primary_expr_index(&$$, $1, $3);
     }
   | string
   | '(' comma_expr ')'
@@ -1111,27 +1111,27 @@ expr4:
   | tree
   | anon_func_header '(' argument ')' block
     {
-      rule_expr4_anon_func(&$$, &$1, &$3, &$5);
+      rule_primary_expr_anon_func(&$$, &$1, &$3, &$5);
     }
   | l_new_function_open ':' ')'
     {
-      rule_expr4_functional_1(&$$, $1);
+      rule_primary_expr_functional_1(&$$, $1);
     }
-  | l_new_function_open ',' expr_list2 ':' ')'
+  | l_new_function_open ',' arg_list ':' ')'
     {
-      rule_expr4_functional_2(&$$, $1, $3);
+      rule_primary_expr_functional_2(&$$, $1, $3);
     }
   | L_FUNCTION_OPEN comma_expr ':' ')'
     {
-      rule_expr4_functional_3(&$$, $2);
+      rule_primary_expr_functional_3(&$$, $2);
     }
-  | L_MAPPING_OPEN expr_list3 ']' ')'
+  | L_MAPPING_OPEN opt_pair_list ']' ')'
     {
-      rule_expr4_mapping(&$$, $2);
+      rule_primary_expr_mapping(&$$, $2);
     }
-  | L_ARRAY_OPEN expr_list '}' ')'
+  | L_ARRAY_OPEN opt_arg_list '}' ')'
     {
-      rule_expr4_array(&$$, $2);
+      rule_primary_expr_array(&$$, $2);
     }
 ;
 
@@ -1171,11 +1171,11 @@ tree:
 ;
 
 sscanf:
-  L_SSCANF '(' expr0 ',' expr0 lvalue_list ')' { rule_sscanf(&$$, $3, $5, $6); }
+  L_SSCANF '(' expr ',' expr lvalue_list ')' { rule_sscanf(&$$, $3, $5, $6); }
 ;
 
 parse_command:
-  L_PARSE_COMMAND '(' expr0 ',' expr0 ',' expr0 lvalue_list ')' { rule_parse_command(&$$, $3, $5, $7, $8); }
+  L_PARSE_COMMAND '(' expr ',' expr ',' expr lvalue_list ')' { rule_parse_command(&$$, $3, $5, $7, $8); }
 ;
 
 time_header:
@@ -1222,7 +1222,7 @@ string_con2:
 ;
 
 class_init:
-  identifier ':' expr0 { $$ = rule_class_init($1, $3); }
+  identifier ':' expr { $$ = rule_class_init($1, $3); }
 ;
 
 opt_class_init:
@@ -1239,11 +1239,11 @@ func_call_pre:
 ;
 
 function_call:
-  efun_override func_call_pre expr_list ')'
+  efun_override func_call_pre opt_arg_list ')'
     {
       rule_function_call_efun(&$$, $1, $3, $2.saved_context, $2.saved_refs);
     }
-  | L_NEW func_call_pre expr_list ')'
+  | L_NEW func_call_pre opt_arg_list ')'
     {
       rule_function_call_new(&$$, $3, $2.saved_context, $2.saved_refs);
     }
@@ -1255,23 +1255,23 @@ function_call:
     {
       rule_function_call_new_class_undef(&$$, $4, $5);
     }
-  | L_DEFINED_NAME func_call_pre expr_list ')'
+  | L_DEFINED_NAME func_call_pre opt_arg_list ')'
     {
       rule_function_call_defined_name(&$$, $1, $3, $2.saved_context, $2.saved_refs);
     }
-  | function_name func_call_pre expr_list ')'
+  | function_name func_call_pre opt_arg_list ')'
     {
       rule_function_call_name(&$$, $1, $3, $2.saved_context, $2.saved_refs);
     }
-  | expr4 '[' comma_expr ']' func_call_pre expr_list ')'
+  | primary_expr '[' comma_expr ']' func_call_pre opt_arg_list ')'
     {
       rule_function_call_indexed(&$$, $1, $3, $6, $5.saved_context, $5.saved_refs);
     }
-  | expr4 L_ARROW identifier func_call_pre expr_list ')'
+  | primary_expr L_ARROW identifier func_call_pre opt_arg_list ')'
     {
       rule_function_call_arrow(&$$, $1, $3, $5, $4.saved_context, $4.saved_refs);
     }
-  | '(' '*' comma_expr ')' func_call_pre expr_list ')'
+  | '(' '*' comma_expr ')' func_call_pre opt_arg_list ')'
     {
       rule_function_call_star(&$$, $3, $6, $5.saved_context, $5.saved_refs);
     }
