@@ -117,30 +117,30 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 131 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 172 "$REPO_ROOT$/src/compiler/internal/grammar.y"
 
-  LPC_INT number; /* 8 */
-  LPC_FLOAT real; /* 8 */
-  char *string;
-  struct argument_t argument;
-  ident_hash_elem_t *ihe;
-  parse_node_t *node;
-  function_context_t *contextp;
-  decl_t decl; /* 9 */
-  func_block_t func_block; /* 8 */
+  LPC_INT number;              /* 8 — integers, opcodes, type flags */
+  LPC_FLOAT real;              /* 8 — floating-point literals */
+  char *string;                /* pointer to scratch-allocated string */
+  struct argument_t argument;  /* function parameter list metadata */
+  ident_hash_elem_t *ihe;      /* symbol-table entry for a known name */
+  parse_node_t *node;          /* parse-tree node (most non-terminals) */
+  function_context_t *contextp; /* saved function-context pointer */
+  decl_t decl;                 /* 9 — block/declaration info (node + local count) */
+  func_block_t func_block;     /* 8 — saved state for anonymous function body */
   struct {
     struct ident_hash_elem_t *ihe;
     LPC_INT classname_index;
-  } class_header;
+  } class_header;              /* class name and index during class declaration */
   struct {
     parse_node_t *expr;
     LPC_INT saved_context;
     LPC_INT saved_cases_size;
-  } switch_header;
+  } switch_header;             /* switch discriminant and saved case-table state */
   struct {
     LPC_INT saved_context;
     LPC_INT saved_refs;
-  } func_call_pre;
+  } call_open;                 /* saved context/refs captured at the '(' of a call */
 
 #line 146 "$REPO_ROOT$/build/src/grammar.autogen.h"
 

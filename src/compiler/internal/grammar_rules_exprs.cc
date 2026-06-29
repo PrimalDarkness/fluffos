@@ -156,7 +156,7 @@ char *rule_function_name_obj(char *obj, char *identifier) {
   return res;
 }
 
-LPC_INT rule_l_new_function_open(LPC_INT val) {
+LPC_INT rule_functional_open(LPC_INT val) {
   return (val << 8) | FP_EFUN;
 }
 
@@ -524,7 +524,7 @@ void rule_primary_expr_identifier(parse_node_t **result, char *name) {
   scratch_free(name);
 }
 
-void rule_primary_expr_dollar_pre(function_context_t **saved_context) {
+void rule_dollar_open(function_context_t **saved_context) {
   *saved_context = current_function_context;
   if (current_function_context)
     current_function_context = current_function_context->parent;
@@ -712,7 +712,7 @@ void rule_primary_expr_index(parse_node_t **result, parse_node_t *expr, parse_no
   } else (*result)->type = TYPE_ANY;
 }
 
-void rule_primary_expr_anon_func_pre(func_block_t *saved_block, LPC_INT type) {
+void rule_lambda_return_type(func_block_t *saved_block, LPC_INT type) {
   auto max_local_variables = CFG_INT(__MAX_LOCAL_VARIABLES__);
   if (type != TYPE_FUNCTION) yyerror("Reserved type name unexpected.");
   saved_block->num_local = current_number_of_locals;
@@ -929,7 +929,7 @@ void rule_primary_expr_array(parse_node_t **result, parse_node_t *opt_arg_list) 
   CREATE_CALL(*result, F_AGGREGATE, TYPE_ANY | TYPE_MOD_ARRAY, opt_arg_list);
 }
 
-void rule_function_call_pre(LPC_INT *saved_context, LPC_INT *saved_refs) {
+void rule_call_open(LPC_INT *saved_context, LPC_INT *saved_refs) {
   *saved_context = context;
   *saved_refs = num_refs;
   context |= ARG_LIST;

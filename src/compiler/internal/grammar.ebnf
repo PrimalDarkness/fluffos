@@ -5,29 +5,11 @@
 
 all = program ;
 
-program = program, def, possibleSemiColon
+program = program, def, optSemicolon
           | "" ;
 
-possibleSemiColon = ""
-                    | ";" ;
-
-inheritance = typeModifierList, LInherit, stringCon1, ";" ;
-
-real = LReal ;
-
-number = LNumber ;
-
-optionalStar = ""
-               | "*" ;
-
-blockOrSemi = block
-              | ";"
-              | error ;
-
-identifier = LDefinedName
-             | LIdentifier ;
-
-function = type, optionalStar, identifier, "(", argument, ")", blockOrSemi ;
+optSemicolon = ""
+               | ";" ;
 
 def = function
       | type, nameList, ";"
@@ -35,22 +17,9 @@ def = function
       | typeDecl
       | modifierChange ;
 
+inheritance = typeModifierList, LInherit, stringConst, ";" ;
+
 modifierChange = typeModifierList, ":" ;
-
-memberName = optionalStar, identifier ;
-
-memberNameList = memberName
-                 | memberName, ",", memberNameList ;
-
-memberList = ""
-             | memberList, basicType, memberNameList, ";" ;
-
-classHeader = typeModifierList, LClass, identifier, "{" ;
-
-typeDecl = classHeader, memberList, "}" ;
-
-newLocalName = LIdentifier
-               | LDefinedName ;
 
 atomicType = LBasicType
              | LClass, LDefinedName
@@ -65,20 +34,6 @@ basicType = atomicType
 argType = basicType
           | basicType, ref ;
 
-optionalDefaultArgValue = ""
-                          | ":", LFunctionOpen, commaExpr, ":", ")" ;
-
-newArg = argType, optionalStar
-         | argType, optionalStar, newLocalName, optionalDefaultArgValue
-         | newLocalName ;
-
-argument = ""
-           | argumentList
-           | argumentList, LDotDotDot ;
-
-argumentList = newArg
-               | argumentList, ",", newArg ;
-
 typeModifierList = ""
                    | LTypeModifier, typeModifierList ;
 
@@ -89,17 +44,72 @@ cast = "(", basicType, optionalStar, ")" ;
 optBasicType = basicType
                | "" ;
 
+optionalStar = ""
+               | "*" ;
+
+classHeader = typeModifierList, LClass, identifier, "{" ;
+
+typeDecl = classHeader, memberList, "}" ;
+
+memberName = optionalStar, identifier ;
+
+memberNameList = memberName
+                 | memberName, ",", memberNameList ;
+
+memberList = ""
+             | memberList, basicType, memberNameList, ";" ;
+
+classInit = identifier, ":", expr ;
+
+optClassInit = ""
+               | optClassInit, ",", classInit ;
+
+function = type, optionalStar, identifier, "(", argument, ")", blockOrSemi ;
+
+blockOrSemi = block
+              | ";"
+              | error ;
+
+argument = ""
+           | argumentList
+           | argumentList, LDotDotDot ;
+
+argumentList = paramDecl
+               | argumentList, ",", paramDecl ;
+
+paramDecl = argType, optionalStar
+            | argType, optionalStar, newLocalName, optionalDefaultArgValue
+            | newLocalName ;
+
+optionalDefaultArgValue = ""
+                          | ":", LFunctionOpen, commaExpr, ":", ")" ;
+
+newLocalName = LIdentifier
+               | LDefinedName ;
+
+identifier = LDefinedName
+             | LIdentifier ;
+
 nameList = newName
            | newName, ",", nameList ;
 
 newName = optionalStar, identifier
-          | optionalStar, identifier, LAssign, expr0 ;
+          | optionalStar, identifier, LAssign, expr ;
 
 block = "{", blockStatements, "}" ;
 
-declBlock = block
-            | for
-            | foreach ;
+compoundStmt = block
+               | for
+               | foreach ;
+
+blockStatements = ""
+                  | statement, blockStatements
+                  | localDeclarationStatement, blockStatements
+                  | error, ";", blockStatements ;
+
+localDeclStatementHeader = basicType ;
+
+localDeclarationStatement = localDeclStatementHeader, localNameList, ";" ;
 
 localDeclHeader = basicType ;
 
@@ -107,23 +117,14 @@ localDeclarations = ""
                     | localDeclarations, localDeclHeader, localNameList, ";" ;
 
 newLocalDef = optionalStar, newLocalName
-              | optionalStar, newLocalName, LAssign, expr0 ;
+              | optionalStar, newLocalName, LAssign, expr ;
 
 singleNewLocalDef = argType, optionalStar, newLocalName ;
 
-singleNewLocalDefWithInit = singleNewLocalDef, LAssign, expr0 ;
+singleNewLocalDefWithInit = singleNewLocalDef, LAssign, expr ;
 
 localNameList = newLocalDef
                 | newLocalDef, ",", localNameList ;
-
-localDeclStatementHeader = basicType ;
-
-localDeclarationStatement = localDeclStatementHeader, localNameList, ";" ;
-
-blockStatements = ""
-                  | statement, blockStatements
-                  | localDeclarationStatement, blockStatements
-                  | error, ";", blockStatements ;
 
 statement = commaExpr, ";"
             | cond
@@ -131,16 +132,27 @@ statement = commaExpr, ";"
             | do
             | switch
             | return
-            | declBlock
+            | compoundStmt
             | ";"
             | LBreak, ";"
             | LContinue, ";" ;
+
+return = LReturn, ";"
+         | LReturn, commaExpr, ";" ;
 
 while = LWhile, "(", commaExpr, ")", statement ;
 
 do = LDo, statement, LWhile, "(", commaExpr, ")", ";" ;
 
-for = LFor, "(", firstForExpr, ";", forExpr, ";", forExpr, ")", statement ;
+for = LFor, "(", forInit, ";", forExpr, ";", forExpr, ")", statement ;
+
+forInit = forExpr
+          | singleNewLocalDefWithInit ;
+
+forExpr = ""
+          | commaExpr ;
+
+foreach = LForeach, "(", foreachVars, LIn, expr, ")", statement ;
 
 foreachVar = LDefinedName
              | singleNewLocalDef
@@ -148,14 +160,6 @@ foreachVar = LDefinedName
 
 foreachVars = foreachVar
               | foreachVar, ",", foreachVar ;
-
-foreach = LForeach, "(", foreachVars, LIn, expr0, ")", statement ;
-
-forExpr = ""
-          | commaExpr ;
-
-firstForExpr = forExpr
-               | singleNewLocalDefWithInit ;
 
 switchHeader = LSwitch, "(", commaExpr, ")" ;
 
@@ -172,7 +176,7 @@ case = LCase, caseLabel, ":"
        | LDefault, ":" ;
 
 caseLabel = constant
-            | stringCon1 ;
+            | stringConst ;
 
 constant = constant, "|", constant
            | constant, "^", constant
@@ -194,153 +198,111 @@ constant = constant, "|", constant
            | LNot, LNumber
            | "~", LNumber ;
 
-commaExpr = expr0
-            | commaExpr, ",", expr0 ;
+commaExpr = expr
+            | commaExpr, ",", expr ;
 
 ref = LRef ;
 
-expr0 = ref, lvalue
-        | lvalue, LAssign, expr0
-        | error, LAssign, expr0
-        | expr0, "?", expr0, ":", expr0
-        | expr0, LQuestionQuestion, expr0
-        | expr0, LLor, expr0
-        | expr0, LLand, expr0
-        | expr0, "|", expr0
-        | expr0, "^", expr0
-        | expr0, "&", expr0
-        | expr0, LEq, expr0
-        | expr0, LNe, expr0
-        | expr0, LOrder, expr0
-        | expr0, "<", expr0
-        | expr0, LLsh, expr0
-        | expr0, LRsh, expr0
-        | expr0, "+", expr0
-        | expr0, "-", expr0
-        | expr0, "*", expr0
-        | expr0, "%", expr0
-        | expr0, "/", expr0
-        | cast, expr0
-        | LInc, lvalue
-        | LDec, lvalue
-        | LNot, expr0
-        | "~", expr0
-        | "-", expr0
-        | lvalue, LInc
-        | lvalue, LDec
-        | expr4
-        | sscanf
-        | parseCommand
-        | timeExpression
-        | number
-        | real ;
+expr = ref, lvalue
+       | lvalue, LAssign, expr
+       | error, LAssign, expr
+       | expr, "?", expr, ":", expr
+       | expr, LQuestionQuestion, expr
+       | expr, LLor, expr
+       | expr, LLand, expr
+       | expr, "|", expr
+       | expr, "^", expr
+       | expr, "&", expr
+       | expr, LEq, expr
+       | expr, LNe, expr
+       | expr, LOrder, expr
+       | expr, "<", expr
+       | expr, LLsh, expr
+       | expr, LRsh, expr
+       | expr, "+", expr
+       | expr, "-", expr
+       | expr, "*", expr
+       | expr, "%", expr
+       | expr, "/", expr
+       | cast, expr
+       | LInc, lvalue
+       | LDec, lvalue
+       | LNot, expr
+       | "~", expr
+       | "-", expr
+       | lvalue, LInc
+       | lvalue, LDec
+       | primaryExpr
+       | sscanf
+       | parseCommand
+       | timeExpression
+       | number
+       | real ;
 
-return = LReturn, ";"
-         | LReturn, commaExpr, ";" ;
+lvalue = primaryExpr ;
 
-exprList = ""
-           | exprList2
-           | exprList2, "," ;
+primaryExpr = functionCall
+              | LDefinedName
+              | LIdentifier
+              | LParameter
+              | dollarOpen, commaExpr, ")"
+              | primaryExpr, LArrow, identifier
+              | primaryExpr, LDot, identifier
+              | primaryExpr, "[", commaExpr, LRange, commaExpr, "]"
+              | primaryExpr, "[", "<", commaExpr, LRange, commaExpr, "]"
+              | primaryExpr, "[", "<", commaExpr, LRange, "<", commaExpr, "]"
+              | primaryExpr, "[", commaExpr, LRange, "<", commaExpr, "]"
+              | primaryExpr, "[", commaExpr, LRange, "]"
+              | primaryExpr, "[", "<", commaExpr, LRange, "]"
+              | primaryExpr, "[", LRange, "<", commaExpr, "]"
+              | primaryExpr, "[", "<", commaExpr, LRange, "<", expr, "]"
+              | primaryExpr, "[", "<", commaExpr, LRange, expr, "]"
+              | primaryExpr, "[", "<", commaExpr, "]"
+              | primaryExpr, "[", commaExpr, "]"
+              | string
+              | "(", commaExpr, ")"
+              | catch
+              | tree
+              | lambdaReturnType, "(", argument, ")", block
+              | functionalOpen, ":", ")"
+              | functionalOpen, ",", argList, ":", ")"
+              | LFunctionOpen, commaExpr, ":", ")"
+              | LMappingOpen, optPairList, "]", ")"
+              | LArrayOpen, optArgList, "}", ")" ;
 
-exprListNode = expr0
-               | expr0, LDotDotDot ;
+optArgList = ""
+             | argList
+             | argList, "," ;
 
-exprList2 = exprListNode
-            | exprList2, ",", exprListNode ;
+argList = spreadExpr
+          | argList, ",", spreadExpr ;
 
-exprList3 = ""
-            | exprList4
-            | exprList4, "," ;
+spreadExpr = expr
+             | expr, LDotDotDot ;
 
-exprList4 = assocPair
-            | exprList4, ",", assocPair ;
+optPairList = ""
+              | pairList
+              | pairList, "," ;
 
-assocPair = expr0, ":", expr0 ;
+pairList = assocPair
+           | pairList, ",", assocPair ;
 
-lvalue = expr4 ;
-
-lNewFunctionOpen = LNewFunctionOpen
-                   | LFunctionOpen, efunOverride ;
-
-anonFuncHeader = LBasicType ;
-
-dollarHeader = "$", "(" ;
-
-expr4 = functionCall
-        | LDefinedName
-        | LIdentifier
-        | LParameter
-        | dollarHeader, commaExpr, ")"
-        | expr4, LArrow, identifier
-        | expr4, LDot, identifier
-        | expr4, "[", commaExpr, LRange, commaExpr, "]"
-        | expr4, "[", "<", commaExpr, LRange, commaExpr, "]"
-        | expr4, "[", "<", commaExpr, LRange, "<", commaExpr, "]"
-        | expr4, "[", commaExpr, LRange, "<", commaExpr, "]"
-        | expr4, "[", commaExpr, LRange, "]"
-        | expr4, "[", "<", commaExpr, LRange, "]"
-        | expr4, "[", LRange, "<", commaExpr, "]"
-        | expr4, "[", "<", commaExpr, LRange, "<", expr0, "]"
-        | expr4, "[", "<", commaExpr, LRange, expr0, "]"
-        | expr4, "[", "<", commaExpr, "]"
-        | expr4, "[", commaExpr, "]"
-        | string
-        | "(", commaExpr, ")"
-        | catch
-        | tree
-        | anonFuncHeader, "(", argument, ")", block
-        | lNewFunctionOpen, ":", ")"
-        | lNewFunctionOpen, ",", exprList2, ":", ")"
-        | LFunctionOpen, commaExpr, ":", ")"
-        | LMappingOpen, exprList3, "]", ")"
-        | LArrayOpen, exprList, "}", ")" ;
-
-exprOrBlock = block
-              | "(", commaExpr, ")" ;
-
-catchHeader = LCatch ;
-
-catch = catchHeader, exprOrBlock ;
-
-tree = LTree, block
-       | LTree, "(", commaExpr, ")" ;
-
-sscanf = LSscanf, "(", expr0, ",", expr0, lvalueList, ")" ;
-
-parseCommand = LParseCommand, "(", expr0, ",", expr0, ",", expr0, lvalueList, ")" ;
-
-timeHeader = LTimeExpression ;
-
-timeExpression = timeHeader, exprOrBlock ;
+assocPair = expr, ":", expr ;
 
 lvalueList = ""
              | ",", lvalue, lvalueList ;
 
-string = stringCon2 ;
+callOpen = "(" ;
 
-stringCon1 = stringCon2
-             | "(", stringCon1, ")"
-             | stringCon1, "+", stringCon1 ;
-
-stringCon2 = LString
-             | stringCon2, LString ;
-
-classInit = identifier, ":", expr0 ;
-
-optClassInit = ""
-               | optClassInit, ",", classInit ;
-
-funcCallPre = "(" ;
-
-functionCall = efunOverride, funcCallPre, exprList, ")"
-               | LNew, funcCallPre, exprList, ")"
+functionCall = efunOverride, callOpen, optArgList, ")"
+               | LNew, callOpen, optArgList, ")"
                | LNew, "(", LClass, LDefinedName, optClassInit, ")"
                | LNew, "(", LClass, LIdentifier, optClassInit, ")"
-               | LDefinedName, funcCallPre, exprList, ")"
-               | functionName, funcCallPre, exprList, ")"
-               | expr4, "[", commaExpr, "]", funcCallPre, exprList, ")"
-               | expr4, LArrow, identifier, funcCallPre, exprList, ")"
-               | "(", "*", commaExpr, ")", funcCallPre, exprList, ")" ;
+               | LDefinedName, callOpen, optArgList, ")"
+               | functionName, callOpen, optArgList, ")"
+               | primaryExpr, "[", commaExpr, "]", callOpen, optArgList, ")"
+               | primaryExpr, LArrow, identifier, callOpen, optArgList, ")"
+               | "(", "*", commaExpr, ")", callOpen, optArgList, ")" ;
 
 efunOverride = LEfun, LColonColon, identifier
                | LEfun, LColonColon, LNew ;
@@ -350,7 +312,45 @@ functionName = LIdentifier
                | LBasicType, LColonColon, identifier
                | identifier, LColonColon, identifier ;
 
+functionalOpen = LNewFunctionOpen
+                 | LFunctionOpen, efunOverride ;
+
+lambdaReturnType = LBasicType ;
+
+dollarOpen = "$", "(" ;
+
+exprOrBlock = block
+              | "(", commaExpr, ")" ;
+
+catchOpen = LCatch ;
+
+catch = catchOpen, exprOrBlock ;
+
+tree = LTree, block
+       | LTree, "(", commaExpr, ")" ;
+
+sscanf = LSscanf, "(", expr, ",", expr, lvalueList, ")" ;
+
+parseCommand = LParseCommand, "(", expr, ",", expr, ",", expr, lvalueList, ")" ;
+
+timeOpen = LTimeExpression ;
+
+timeExpression = timeOpen, exprOrBlock ;
+
+string = stringLiteral ;
+
+stringConst = stringLiteral
+              | "(", stringConst, ")"
+              | stringConst, "+", stringConst ;
+
+stringLiteral = LString
+                | stringLiteral, LString ;
+
 cond = LIf, "(", commaExpr, ")", statement, optionalElsePart ;
 
 optionalElsePart = ""
                    | LElse, statement ;
+
+number = LNumber ;
+
+real = LReal ;
