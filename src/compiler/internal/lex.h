@@ -28,27 +28,7 @@ typedef struct {
   short function_num, simul_num, class_num;
 } defined_name_t;
 
-typedef struct ifstate_s {
-  struct ifstate_s *next;
-  int state;
-} ifstate_t;
 
-typedef struct defn_s {
-  struct defn_s *next;
-  char *name;
-  char *exps;
-  int flags;
-  int nargs;
-} defn_t;
-
-/* must be a power of 4 */
-#define DEFHASH 128
-#define defhash(s) (whashstr((s)) & (DEFHASH - 1))
-
-#define DEF_IS_UNDEFINED 1
-#define DEF_IS_PREDEF 2
-/* used only in edit_source */
-#define DEF_IS_NOT_LOCAL 4
 
 /* to speed up cleaning the hash table, and identify the union */
 #define IHE_RESWORD 0x8000 /* reserved word */
@@ -75,8 +55,7 @@ struct lpc_predef_t {
   struct lpc_predef_t *next;
 };
 
-#define EXPECT_ELSE 1
-#define EXPECT_ENDIF 2
+
 
 extern lpc_predef_t *lpc_predefs;
 
@@ -116,11 +95,9 @@ void push_function_context(void);
 void pop_function_context(void);
 int yylex();
 void init_num_args(void);
+
 const char *query_instr_name(int);
 char *get_f_name(int);
-void init_include_path(void);
-void deinit_include_path(void);
-void set_inc_list(char *);
 void start_new_file(std::unique_ptr<LexStream>);
 void end_new_file(void);
 int lookup_predef(const char *);
@@ -134,7 +111,7 @@ void free_unused_identifiers(void);
 void init_identifiers(void);
 char *show_error_context(void);
 #ifdef DEBUGMALLOC_EXTENSIONS
-void mark_all_defines(void);
+
 #endif
 // Print all predefines using debug_message().
 void print_all_predefines();

@@ -71,12 +71,11 @@ if (${CMAKE_CXX_COMPILER_ID} STREQUAL "GNU" OR ${CMAKE_CXX_COMPILER_ID} STREQUAL
 
   # Sanitizer support
   if (ENABLE_SANITIZER)
-    add_compile_options("-fsanitize=address")
-    #add_compile_options("-fsanitize=undefined")
+    add_compile_options("-fsanitize=address,undefined")
+    add_compile_options("-fno-sanitize-recover=all")
     add_compile_options("-fno-common")
 
-    add_link_options("-fsanitize=address")
-    #add_link_options("-fsanitize=undefined")
+    add_link_options("-fsanitize=address,undefined")
   else ()
     add_compile_options(
       "-D_FORTIFY_SOURCE=2"
@@ -419,10 +418,13 @@ set(SRC
   "compiler/internal/grammar_rules_switch.cc"
   "compiler/internal/grammar_rules_exprs.cc"
   "compiler/internal/compiler.cc"
+  "compiler/internal/compiler_utils.cc"
   "compiler/internal/disassembler.cc"
   "compiler/internal/generate.cc"
   "compiler/internal/icode.cc"
   "compiler/internal/lex.cc"
+  "compiler/internal/lexer_utils.cc"
+  "compiler/internal/preprocessor.cc"
   "compiler/internal/scratchpad.cc"
   "compiler/internal/trees.cc"
   "vm/internal/base/apply_cache.cc"
@@ -474,7 +476,11 @@ if (CYGWIN)
   set(USE_JEMALLOC OFF)
   message(STATUS "JEMALLOC is not supported on CYGWIN.")
 endif ()
-if(ENABLE_SANITIZER)
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+  set(USE_JEMALLOC OFF)
+  message(STATUS "Debug build, force disabling JEMALLOC!")
+endif ()
+if (ENABLE_SANITIZER)
   set(USE_JEMALLOC OFF)
   message(STATUS "AddressSanitizer doesn't work with JEMALLOC, force disabling!")
 endif()

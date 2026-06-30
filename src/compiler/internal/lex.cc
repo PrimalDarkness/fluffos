@@ -31,7 +31,6 @@
 #include "include/function.h"
 #include "include/opcodes_extra.h"
 #include "efuns.autogen.h"
-#include "options.autogen.h"
 #include "vm/internal/base/program.h"
 #include "vm/internal/base/svalue.h"
 #include "compiler.h"
@@ -44,6 +43,7 @@
 
 #include "symbol.h"
 #include "compiler/internal/LexStream.h"
+#include "compiler/internal/preprocessor.h"
 
 // FIXME: in master.h
 extern struct object_t *master_ob;
@@ -86,6 +86,7 @@ int current_line_saved; /* last line in this file where line num
 int total_lines;        /* Used to compute average compiled lines/s */
 const char *current_file;
 int current_file_id;
+static const char *main_filename = nullptr;
 
 /* Bit flags for pragmas in effect */
 int pragmas;
@@ -99,10 +100,6 @@ std::unique_ptr<LexStream> current_stream = nullptr;
 }  // namespace
 
 int lex_fatal;
-static const char **inc_list;  // global include path from runtime config
-static int inc_list_size;
-static const char **inc_path;  // include path used for current compile
-static int inc_path_size;
 static int defines_need_freed = 0;
 static char *last_nl;
 static int nexpands = 0;
@@ -243,19 +240,8 @@ typedef struct linked_buf_s {
 static linked_buf_t head_lbuf = {nullptr, TERM_START};
 static linked_buf_t *cur_lbuf;
 
-static void handle_define(char * /*yyt*/);
-static void free_defines(void);
-static void add_define(const char * /*name*/, int /*nargs*/, const char * /*exps*/);
-static void add_predefine(const char * /*name*/, int /*nargs*/, const char * /*exps*/);
-static int expand_define(void);
-static void add_input(const char * /*p*/);
-static void merge(char *name, char *dest);
-static void add_quoted_predefine(const char * /*def*/, const char * /*val*/);
 static void lexerror(const char * /*s*/);
-static int skip_to(const char * /*token*/, const char * /*atoken*/);
-static int inc_open(char * /*buf*/, char * /*name*/, int /*check_local*/);
-static void include_error(const char * /*msg*/, int /*global*/);
-static void handle_include(char * /*name*/, int /*global*/);
+static void add_input(const char * /*p*/);
 static int get_terminator(char * /*terminator*/);
 static int get_array_block(char * /*term*/);
 static int get_text_block(char * /*term*/);
@@ -270,443 +256,11 @@ static char exgetc(void);
 static int old_func(void);
 static ident_hash_elem_t *quick_alloc_ident_entry(void);
 
-#define LEXER
-
-static LPC_INT cond_get_exp(int /*priority*/);
-static void handle_cond(LPC_INT /*c*/);
-
 int parseStringLiteral(unsigned char c);
 int parseHexIntegerLiteral(unsigned char c);
 int parseBinaryIntegerLiteral(unsigned char c);
-static defn_t *defns[DEFHASH];
-static ifstate_t *iftop = nullptr;
 
-static defn_t *lookup_definition(const char *s) {
-  defn_t *p;
-  int h;
 
-  h = defhash(s);
-  for (p = defns[h]; p; p = p->next) {
-    if (strcmp(s, p->name) == 0) {
-      return p;
-    }
-  }
-  return nullptr;
-}
-
-defn_t *lookup_define(const char *s) {
-  defn_t *p = lookup_definition(s);
-
-  if (p && (p->flags & DEF_IS_UNDEFINED)) {
-    return nullptr;
-  } else {
-    return p;
-  }
-}
-
-static void add_define(const char *name, int nargs, const char *exps) {
-  defn_t *p = lookup_definition(name);
-  int h, len;
-
-  /* trim off leading and trailing whitespace */
-  while (uisspace(*exps)) {
-    exps++;
-  }
-  for (len = strlen(exps); len && uisspace(exps[len - 1]); len--) {
-    ;
-  }
-  if (*exps == '#' && *(exps + 1) == '#') {
-    yyerror("'##' at start of macro definition");
-    return;
-  }
-  if (len > 2 && *(exps + len - 2) == '#' && *(exps + len - 1) == '#') {
-    yyerror("'##' at end of macro definition");
-    return;
-  }
-
-  if (p) {
-    if (p->flags & DEF_IS_UNDEFINED) {
-      p->exps =
-          reinterpret_cast<char *>(DREALLOC(p->exps, len + 1, TAG_COMPILER, "add_define: redef"));
-      memcpy(p->exps, exps, len);
-      p->exps[len] = 0;
-      p->flags = 0;
-      p->nargs = nargs;
-    } else {
-      if (p->flags & DEF_IS_PREDEF) {
-        yyerror("Illegal to redefine predefined value.");
-        return;
-      }
-      if (nargs != p->nargs || strcmp(exps, p->exps)) {
-        yywarn("redefinition of #define %s\n", name);
-
-        p->exps =
-            reinterpret_cast<char *>(DREALLOC(p->exps, len + 1, TAG_COMPILER, "add_define: redef"));
-        memcpy(p->exps, exps, len);
-        p->exps[len] = 0;
-        p->nargs = nargs;
-      }
-#ifndef LEXER
-      p->flags &= ~DEF_IS_NOT_LOCAL;
-#endif
-    }
-  } else {
-    p = reinterpret_cast<defn_t *>(DMALLOC(sizeof(defn_t), TAG_COMPILER, "add_define: def"));
-    p->name =
-        reinterpret_cast<char *>(DMALLOC(strlen(name) + 1, TAG_COMPILER, "add_define: def name"));
-    strcpy(p->name, name);
-    p->exps = reinterpret_cast<char *>(DMALLOC(len + 1, TAG_COMPILER, "add_define: def exps"));
-    memcpy(p->exps, exps, len);
-    p->exps[len] = 0;
-    p->flags = 0;
-    p->nargs = nargs;
-    h = defhash(name);
-    p->next = defns[h];
-    defns[h] = p;
-  }
-}
-
-#ifdef LEXER
-static void handle_elif(char *sp)
-#else
-static void handle_elif()
-#endif
-{
-  if (iftop) {
-    if (iftop->state == EXPECT_ELSE) {
-      /* last cond was false... */
-      long cond;
-      ifstate_t *p = iftop;
-
-      /* pop previous condition */
-      iftop = p->next;
-      FREE((char *)p);
-
-#ifdef LEXER
-      *--outp = '\0';
-      add_input(sp);
-#endif
-      cond = cond_get_exp(0);
-#ifdef LEXER
-      if (*outp++) {
-        yyerror("Condition too complex in #elif");
-        while (*outp++) {
-          ;
-        }
-#else
-      if (*outp != '\n') {
-        yyerror("Condition too complex in #elif");
-#endif
-      } else {
-        handle_cond(cond);
-      }
-    } else { /* EXPECT_ENDIF */
-             /*
-              * last cond was true...skip to end of
-              * conditional
-              */
-      skip_to("endif", (char *)nullptr);
-    }
-  } else {
-    lexerror("Unexpected #elif");
-  }
-}
-
-static void handle_else(void) {
-  if (iftop) {
-    if (iftop->state == EXPECT_ELSE) {
-      iftop->state = EXPECT_ENDIF;
-    } else {
-      skip_to("endif", (char *)nullptr);
-    }
-  } else {
-    lexerror("Unexpected #endif");
-  }
-}
-
-static void handle_endif(void) {
-  if (iftop && (iftop->state == EXPECT_ENDIF || iftop->state == EXPECT_ELSE)) {
-    ifstate_t *p = iftop;
-
-    iftop = p->next;
-    FREE((char *)p);
-  } else {
-    lexerror("Unexpected #endif");
-  }
-}
-
-#define BNOT 1
-#define LNOT 2
-#define UMINUS 3
-#define UPLUS 4
-
-#define MULT 1
-#define DIV 2
-#define MOD 3
-#define BPLUS 4
-#define BMINUS 5
-#define LSHIFT 6
-#define RSHIFT 7
-#define LESS 8
-#define LEQ 9
-#define GREAT 10
-#define GEQ 11
-#define EQ 12
-#define NEQ 13
-#define BAND 14
-#define XOR 15
-#define BOR 16
-#define LAND 17
-#define LOR 18
-#define QMARK 19
-
-static char optab[] = {0, 4, 0, 0, 0, 26, 56, 0, 0, 0,  18, 14, 0,  10, 0, 22, 0,  0, 0,
-                       0, 0, 0, 0, 0, 0,  0,  0, 0, 30, 50, 40, 74, 0,  0, 0,  0,  0, 0,
-                       0, 0, 0, 0, 0, 0,  0,  0, 0, 0,  0,  0,  0,  0,  0, 0,  0,  0, 0,
-                       0, 0, 0, 0, 0, 70, 0,  0, 0, 0,  0,  0,  0,  0,  0, 0,  0,  0, 0,
-                       0, 0, 0, 0, 0, 0,  0,  0, 0, 0,  0,  0,  0,  0,  0, 0,  63, 0, 1};
-static char optab2[] = {
-    BNOT, 0,   0,   LNOT, '=', NEQ,  7, 0,   0,   UMINUS, 0, BMINUS, 10,   UPLUS, 0,   BPLUS,
-    10,   0,   0,   MULT, 11,  0,    0, DIV, 11,  0,      0, MOD,    11,   0,     '<', LSHIFT,
-    9,    '=', LEQ, 8,    0,   LESS, 8, 0,   '>', RSHIFT, 9, '=',    GEQ,  8,     0,   GREAT,
-    8,    0,   '=', EQ,   7,   0,    0, 0,   '&', LAND,   3, 0,      BAND, 6,     0,   '|',
-    LOR,  2,   0,   BOR,  4,   0,    0, XOR, 5,   0,      0, QMARK,  1};
-
-static LPC_INT cond_get_exp(int priority) {
-  int c;
-  LPC_INT value, value2, x;
-
-#ifdef LEXER
-  do {
-    c = exgetc();
-  } while (is_wspace(c));
-  if (c == '(') {
-#else
-  if ((c = exgetc()) == '(') {
-#endif
-    value = cond_get_exp(0);
-#ifdef LEXER
-    do {
-      c = exgetc();
-    } while (is_wspace(c));
-    if (c != ')') {
-      lexerror("bracket not paired in #if");
-      if (!c) {
-        *--outp = '\0';
-      }
-    }
-#else
-    if ((c = exgetc()) != ')') {
-      lexerror("bracket not paired in #if");
-    }
-#endif
-  } else if (ispunct(c)) {
-    if (!(x = optab[c - ' '])) {
-      lexerror("illegal character in #if");
-      return 0;
-    }
-    value = cond_get_exp(12);
-    switch (optab2[x - 1]) {
-      case BNOT:
-        value = ~value;
-        break;
-      case LNOT:
-        value = !value;
-        break;
-      case UMINUS:
-        value = -value;
-        break;
-      case UPLUS:
-        // nothing
-        break;
-      default:
-        lexerror("illegal unary operator in #if");
-    }
-  } else {
-    int base;
-
-    if (!isdigit(c)) {
-#ifdef LEXER
-      if (!c) {
-#else
-      if (c == '\n') {
-#endif
-        lexerror("missing expression in #if");
-      } else {
-        lexerror("illegal character in #if");
-      }
-      return 0;
-    }
-    value = 0;
-    if (c != '0') {
-      base = 10;
-    } else {
-      c = *outp++;
-      if (c == 'x' || c == 'X') {
-        base = 16;
-        c = *outp++;
-      } else {
-        base = 8;
-      }
-    }
-    for (;;) {
-      if (isdigit(c)) {
-        x = -'0';
-      } else if (isupper(c)) {
-        x = -'A' + 10;
-      } else if (islower(c)) {
-        x = -'a' + 10;
-      } else {
-        break;
-      }
-      x += c;
-      if (x > base) {
-        break;
-      }
-      value = value * base + x;
-      c = *outp++;
-    }
-    outp--;
-  }
-  for (;;) {
-#ifdef LEXER
-    do {
-      c = exgetc();
-    } while (is_wspace(c));
-    if (!ispunct(c)) {
-      break;
-    }
-#else
-    if (!ispunct(c = exgetc())) {
-      break;
-    }
-#endif
-    if (!(x = optab[c - ' '])) {
-      break;
-    }
-    value2 = *outp++;
-    for (;; x += 3) {
-      if (!optab2[x]) {
-        outp--;
-        if (!optab2[x + 1]) {
-          lexerror("illegal operator use in #if");
-          return 0;
-        }
-        break;
-      }
-      if (value2 == optab2[x]) {
-        break;
-      }
-    }
-    if (priority >= optab2[x + 2]) {
-      if (optab2[x]) {
-        *--outp = value2;
-      }
-      break;
-    }
-    value2 = cond_get_exp(optab2[x + 2]);
-    switch (optab2[x + 1]) {
-      case MULT:
-        value *= value2;
-        break;
-      case DIV:
-        if (value2) {
-          value /= value2;
-        } else {
-          lexerror("division by 0 in #if");
-        }
-        break;
-      case MOD:
-        if (value2) {
-          value %= value2;
-        } else {
-          lexerror("modulo by 0 in #if");
-        }
-        break;
-      case BPLUS:
-        value += value2;
-        break;
-      case BMINUS:
-        value -= value2;
-        break;
-      case LSHIFT:
-        value <<= value2;
-        break;
-      case RSHIFT:
-        value >>= value2;
-        break;
-      case LESS:
-        value = value < value2;
-        break;
-      case LEQ:
-        value = value <= value2;
-        break;
-      case GREAT:
-        value = value > value2;
-        break;
-      case GEQ:
-        value = value >= value2;
-        break;
-      case EQ:
-        value = value == value2;
-        break;
-      case NEQ:
-        value = value != value2;
-        break;
-      case BAND:
-        value &= value2;
-        break;
-      case XOR:
-        value ^= value2;
-        break;
-      case BOR:
-        value |= value2;
-        break;
-      case LAND:
-        value = value && value2;
-        break;
-      case LOR:
-        value = value || value2;
-        break;
-      case QMARK:
-#ifdef LEXER
-        do {
-          c = exgetc();
-        } while (isspace(c));
-        if (c != ':') {
-          lexerror("'?' without ':' in #if");
-          outp--;
-          return 0;
-        }
-#else
-        if ((c = exgetc()) != ':') {
-          lexerror("'?' without ':' in #if");
-        }
-#endif
-        if (value) {
-          cond_get_exp(1);
-          value = value2;
-        } else {
-          value = cond_get_exp(1);
-        }
-        break;
-    }
-  }
-  outp--;
-  return value;
-}
-
-static void handle_cond(LPC_INT c) {
-  ifstate_t *p;
-
-  if (!c) {
-    skip_to("else", "endif");
-  }
-  p = reinterpret_cast<ifstate_t *>(DMALLOC(sizeof(ifstate_t), TAG_COMPILER, "handle_cond"));
-  p->next = iftop;
-  iftop = p;
-  p->state = c ? EXPECT_ENDIF : EXPECT_ELSE;
-}
 
 int lookup_predef(const char *name) {
   unsigned int x;
@@ -720,334 +274,14 @@ int lookup_predef(const char *name) {
   return -1;
 }
 
-static void merge(char *name, char *dest) {
-  char *from;
 
-  strcpy(dest, current_file);
-  if ((from = strrchr(dest, '/'))) { /* strip filename */
-    *from = 0;
-  } else
-  /* current_file was the file_name */
-  /* include from the root directory */
-  {
-    *dest = 0;
-  }
-
-  from = name;
-  while (*from == '/') {
-    from++;
-    *dest = 0; /* absolute path */
-  }
-
-  while (*from) {
-    if (!strncmp(from, "../", 3)) {
-      char *tmp;
-
-      if (*dest == 0) { /* including from above mudlib is NOT allowed */
-        break;
-      }
-      tmp = strrchr(dest, '/');
-      if (tmp == nullptr) { /* 1 component in dest */
-        *dest = 0;
-      } else {
-        *tmp = 0;
-      }
-      from += 3; /* skip "../" */
-    } else if (!strncmp(from, "./", 2)) {
-      from += 2;
-    } else { /* append first component to dest */
-      char *q;
-
-      if (*dest) {
-        strcat(dest, "/"); /* only if dest is not empty !! */
-      }
-      q = strchr(from, '/');
-
-      if (q) {                 /* from has 2 or more components */
-        while (*from == '/') { /* find the start */
-          from++;
-        }
-        strncat(dest, from, q - from);
-        for (from = q + 1; *from == '/'; from++) {
-          ;
-        }
-      } else {
-        /* this was the last component */
-        strcat(dest, from);
-        break;
-      }
-    }
-  }
-}
 
 static void lexerror(const char *s) {
   yyerror(s);
   lex_fatal++;
 }
 
-static int skip_to(const char *token, const char *atoken) {
-  char b[20] = {0}, *p;
-  unsigned char c;
-  char *yyp = outp, *startp;
-  char *b_end = b + 19;
-  int nest;
 
-  for (nest = 0;;) {
-    if ((c = *yyp++) == '#') {
-      while (is_wspace(c = *yyp++)) {
-        ;
-      }
-      startp = yyp - 1;
-      for (p = b; !isspace(c) && c != LEX_EOF; c = *yyp++) {
-        if (p < b_end) {
-          *p++ = c;
-        } else {
-          break;
-        }
-      }
-      *p = 0;
-      if (!strcmp(b, "if") || !strcmp(b, "ifdef") || !strcmp(b, "ifndef")) {
-        nest++;
-      } else if (nest > 0) {
-        if (!strcmp(b, "endif")) {
-          nest--;
-        }
-      } else {
-        if (!strcmp(b, token)) {
-          outp = startp;
-          *--outp = '#';
-          return 1;
-        } else if (atoken && !strcmp(b, atoken)) {
-          outp = startp;
-          *--outp = '#';
-          return 0;
-        } else if (!strcmp(b, "elif")) {
-          outp = startp;
-          *--outp = '#';
-          return (atoken == nullptr);
-        }
-      }
-    }
-    while (c != '\n' && c != LEX_EOF) {
-      c = *yyp++;
-    }
-    if (c == LEX_EOF) {
-      lexerror("Unexpected end of file while looking for #endif");
-      outp = yyp - 1;
-      return 1;
-    }
-    current_line++;
-    total_lines++;
-    if (yyp == last_nl + 1) {
-      outp = yyp;
-      refill_buffer();
-      yyp = outp;
-    }
-  }
-}
-
-void init_include_path() {
-  push_malloced_string(add_slash(current_file));  // does master has an include path?
-  svalue_t *ret = safe_apply_master_ob(APPLY_GET_INCLUDE_PATH, 1);
-
-  if (!ret || ret == (svalue_t *)-1) {  // either no or no master yet
-    return;                             // just use the runtime configuration
-  }
-  if (ret->type != T_ARRAY) {  // illegal return value
-    debug_message("'master::get_include_path' must return 'string *'\n");
-    return;  // we still have the runtime configuration
-  }
-  array_t *arr = ret->u.arr;
-  int size = arr->size;
-
-  if (!size) {  // empty path?
-    debug_message("got empty include path for 'master::get_include_path(%s)'\n", current_file);
-    return;  // we still have the runtime configuration
-  }
-  const char **path = static_cast<const char **>(
-      DMALLOC(sizeof(char *) * size, TAG_COMPILER, "compiler:init_include_path"));
-
-  // check elements and build working copy
-  int i,                                  // index into returned array
-      j,                                  // index into dynamic path array
-      k;                                  // index into static path array
-  for (i = j = 0; i < arr->size; i++) {   // can't use size since it might change
-    if (arr->item[i].type != T_STRING) {  // wrong type of element
-      debug_message("'master::get_include_path(%s)' must return 'string *'\n", current_file);
-      goto init_include_path_cleanup;  // clean exit
-    }
-
-    const char *elem;
-    if (!strcmp(elem = arr->item[i].u.string, ":DEFAULT:")) {  // replace with runtime configuration
-      size += inc_list_size - 1;                               // get additional space
-      path = static_cast<const char **>(
-          DREALLOC(path, sizeof(char *) * size, TAG_COMPILER, "compiler:init_include_path"));
-      for (k = 0; k < inc_list_size;) {  // and copy runtime configuration
-        path[j++] = make_shared_string(inc_list[k++]);
-      }
-    } else {
-      const char *check = elem;
-      if (elem[0] == '/') {
-        check = &elem[1];
-      }
-      if (!legal_path(check)) {  // illegal value
-        debug_message(
-            "'master::get_include_path(%s)' returns invalid value '%s', must give paths without "
-            "any '..'\n",
-            current_file, elem);
-        goto init_include_path_cleanup;  // clean exit
-      } else {
-        path[j++] = make_shared_string(elem);  // valid directory
-      }
-    }
-  }
-  inc_path = path;  // with this we may continue
-  inc_path_size = size;
-  return;
-
-init_include_path_cleanup:  // oops, here something went wrong...
-  if (j) {                  // we have seen at least one valid string
-    for (i = 0; i < j; i++) {
-      free_string(path[i]);  // free all of them
-    }
-  }
-  FREE(path);  // free array
-}
-
-void deinit_include_path() {
-  if (inc_path != inc_list) {  // we got an include path from master
-    for (int i = 0; i < inc_path_size; i++) {
-      free_string(inc_path[i]);  // free it
-    }
-    FREE(inc_path);
-    inc_path = inc_list;
-    inc_path_size = inc_list_size;
-  }
-}
-
-static int inc_open(char *buf, char *name, int check_local) {
-  int i, f;
-  char *p;
-  const char *tmp;
-
-  if (check_local) {
-    merge(name, buf);
-    tmp = check_valid_path(buf, master_ob, "include", 0);
-    if (tmp && (f = open(tmp, O_RDONLY)) != -1) {
-#ifdef _WIN32
-      // TODO: change everything to use fopen instead.
-      _setmode(f, _O_BINARY);
-#endif
-      return f;
-    }
-  }
-  /*
-   * Search all include dirs specified.
-   */
-  for (p = strchr(name, '.'); p; p = strchr(p + 1, '.')) {
-    if (p[1] == '.') {
-      return -1;
-    }
-  }
-  for (i = 0; i < inc_path_size; i++) {
-    sprintf(buf, "%s/%s", inc_path[i], name);
-    tmp = check_valid_path(buf, master_ob, "include", 0);
-    if (tmp && (f = open(tmp, O_RDONLY)) != -1) {
-#ifdef _WIN32
-      // TODO: change everything to use fopen instead.
-      _setmode(f, _O_BINARY);
-#endif
-      return f;
-    }
-  }
-  return -1;
-}
-
-static void include_error(const char *msg, int global) {
-  current_line--;
-
-  if (global) {
-    int saved_pragmas = pragmas;
-
-    pragmas &= ~PRAGMA_ERROR_CONTEXT;
-    lexerror(msg);
-    pragmas = saved_pragmas;
-  } else {
-    yyerror(msg);
-  }
-
-  current_line++;
-}
-
-static void handle_include(char *name, int global) {
-  char *p;
-  static char buf[MAXLINE];
-  incstate_t *is;
-  int delim, f;
-
-  symbol_record(OP_SYMBOL_INC, current_file, current_line, name);
-
-  if (*name != '"' && *name != '<') {
-    defn_t *d;
-
-    if ((d = lookup_define(name)) && d->nargs == -1) {
-      char *q;
-
-      q = d->exps;
-      while (uisspace(*q)) {
-        q++;
-      }
-      handle_include(q, global);
-    } else {
-      include_error("Missing leading \" or < in #include", global);
-    }
-    return;
-  }
-  name = string_copy(name, "handle_include");
-  push_malloced_string(name);
-  delim = *name++ == '"' ? '"' : '>';
-  for (p = name; *p && *p != delim; p++) {
-    ;
-  }
-  if (!*p) {
-    pop_stack();
-    include_error("Missing trailing \" or > in #include", global);
-    return;
-  }
-  if (strlen(name) > sizeof(buf) - 100) {
-    pop_stack();
-    include_error("Include name too long.", global);
-    return;
-  }
-  *p = 0;
-  if (++incnum == MAX_INCLUDE_DEPTH) {
-    include_error("Maximum include depth exceeded.", global);
-  } else if ((f = inc_open(buf, name, delim == '"')) != -1) {
-    is = reinterpret_cast<incstate_t *>(
-        DMALLOC(sizeof(incstate_t), TAG_COMPILER, "handle_include: 1"));
-    is->stream = current_stream.release();
-    is->line = current_line;
-    is->file = current_file;
-    is->file_id = current_file_id;
-    is->last_nl = last_nl;
-    is->next = inctop;
-    is->outp = outp;
-    inctop = is;
-    current_line--;
-    save_file_info(current_file_id, current_line - current_line_saved);
-    current_line_base += current_line;
-    current_line_saved = 0;
-    current_line = 1;
-    current_file = make_shared_string(buf);
-    current_file_id = add_program_file(buf, 0);
-    current_stream = std::make_unique<FileLexStream>(f);
-    refill_buffer();
-  } else {
-    sprintf(buf, "Cannot #include %s", name);
-    include_error(buf, global);
-  }
-  pop_stack();
-}
 
 static int get_terminator(char *terminator) {
   unsigned char c;
@@ -1865,16 +1099,7 @@ int yylex() {
           }
           break;
         }
-        if (iftop) {
-          ifstate_t *p = iftop;
 
-          lexerror(p->state == EXPECT_ENDIF ? "Missing #endif" : "Missing #else/#elif");
-          while (iftop) {
-            p = iftop;
-            iftop = p->next;
-            FREE((char *)p);
-          }
-        }
         outp--;
         return -1;
       case '\r':
@@ -2206,117 +1431,87 @@ int yylex() {
         return L_DOT;
       case '#':
         if (*(outp - 2) == '\n') {
-          char *sp = nullptr;
-          int quote;
-
+          char c;
           while (is_wspace(c = *outp++)) {
             ;
           }
-
           yyp = yytext;
-
-          for (quote = 0;;) {
-            if (c == '"') {
-              quote ^= 1;
-            } else if (c == '/' && !quote) {
-              if (*outp == '*') {
-                outp++;
-                skip_comment();
-                c = *outp++;
-              } else if (*outp == '/') {
-                outp++;
-                skip_line();
-                c = *outp++;
-              }
-            }
-            if (!sp && isspace(c)) {
-              sp = yyp;
-            }
-            if (c == '\n' || c == LEX_EOF) {
-              break;
-            }
+          while (c != '\n' && c != LEX_EOF && !isspace(c)) {
             SAVEC;
             c = *outp++;
           }
-          if (sp) {
-            *sp++ = 0;
-            while (is_wspace(*sp)) {
-              sp++;
-            }
-          } else {
-            sp = yyp;
-          }
           *yyp = '\0';
-          // Deal with trailing \r
-          if (*(yyp - 1) == '\r') *(yyp - 1) = '\0';
-          if (!strcmp("include", yytext)) {
-            current_line++;
-            if (c == LEX_EOF) {
-              *(last_nl = --outp) = LEX_EOF;
-              outp[-1] = '\n';
-            }
-            handle_include(sp, 0);
-            break;
-          } else {
-            if (outp == last_nl + 1) {
-              refill_buffer();
-            }
-
-            if (strcmp("define", yytext) == 0) {
-              handle_define(sp);
-            } else if (strcmp("if", yytext) == 0) {
-              int cond;
-
-              *--outp = '\0';
-              add_input(sp);
-              cond = cond_get_exp(0);
-              if (*outp++) {
-                lexerror("Condition too complex in #if");
-                while (*outp++) {
-                  ;
-                }
-              } else {
-                handle_cond(cond);
-              }
-            } else if (strcmp("ifdef", yytext) == 0) {
-              deltrail(sp);
-              handle_cond(lookup_define(sp) != nullptr);
-            } else if (strcmp("ifndef", yytext) == 0) {
-              deltrail(sp);
-              handle_cond(lookup_define(sp) == nullptr);
-            } else if (strcmp("elif", yytext) == 0) {
-              handle_elif(sp);
-            } else if (strcmp("else", yytext) == 0) {
-              handle_else();
-            } else if (strcmp("endif", yytext) == 0) {
-              handle_endif();
-            } else if (strcmp("undef", yytext) == 0) {
-              defn_t *d;
-
-              deltrail(sp);
-              if ((d = lookup_define(sp))) {
-                if (d->flags & DEF_IS_PREDEF) {
-                  lexerror("Illegal to #undef a predefined value.");
-                } else {
-                  d->flags |= DEF_IS_UNDEFINED;
-                }
-              }
-            } else if (strcmp("echo", yytext) == 0) {
-              debug_message("%s\n", sp);
-            } else if (strcmp("error", yytext) == 0) {
-              yyerror("%s\n", yytext);
-            } else if (strcmp("warn", yytext) == 0) {
-              yywarn("%s\n", yytext);
-            } else if (strcmp("pragma", yytext) == 0) {
-              handle_pragma(sp);
-            } else if (strcmp("breakpoint", yytext) == 0) {
-              lex_breakpoint();
-            } else {
-              lexerror("Unrecognised # directive");
-            }
-            *--outp = '\n';
-            break;
+          if (yyp > yytext && *(yyp - 1) == '\r') {
+            *(yyp - 1) = '\0';
           }
+
+          if (strcmp(yytext, "pragma") == 0) {
+            char *sp = outp;
+            while (c != '\n' && c != LEX_EOF) {
+              c = *outp++;
+            }
+            char *end = outp - 1;
+            if (*end == '\n') {
+              *end = '\0';
+            }
+            if (end > sp && *(end - 1) == '\r') {
+              *(end - 1) = '\0';
+            }
+            handle_pragma(sp);
+            if (c == '\n') {
+              *end = '\n';
+            }
+          } else if (strcmp(yytext, "line") == 0 || (yytext[0] != '\0' && isdigit((unsigned char)yytext[0]))) {
+            char *p = yytext;
+            if (strcmp(yytext, "line") == 0) {
+              while (is_wspace(c = *outp++)) {
+                ;
+              }
+              yyp = yytext;
+              while (c != '\n' && c != LEX_EOF && !isspace(c)) {
+                SAVEC;
+                c = *outp++;
+              }
+              *yyp = '\0';
+              p = yytext;
+            }
+            if (p[0] != '\0' && isdigit((unsigned char)p[0])) {
+              int line_num = atoi(p);
+              current_line = line_num - 1;
+
+              // Parse optional filename
+              while (is_wspace(c) && c != '\n' && c != LEX_EOF) {
+                c = *outp++;
+              }
+              if (c == '"') {
+                yyp = yytext;
+                c = *outp++;
+                while (c != '"' && c != '\n' && c != LEX_EOF) {
+                  SAVEC;
+                  c = *outp++;
+                }
+                *yyp = '\0';
+                if (c == '"') {
+                  c = *outp++;
+                }
+                if (current_file) {
+                  free_string(const_cast<char *>(current_file));
+                }
+                current_file = make_shared_string(yytext);
+                current_file_id = add_program_file(yytext, 0);
+              }
+            }
+          }
+          // Skip the rest of the line
+          while (c != '\n' && c != LEX_EOF) {
+            c = *outp++;
+          }
+          if (c == LEX_EOF) {
+            *--outp = LEX_EOF;
+          } else {
+            *--outp = '\n';
+          }
+          break;
         } else {
           goto badlex;
         }
@@ -2543,101 +1738,68 @@ int yylex() {
             SAVEC;
           }
           *yyp = 0;
-          if (c == '#') {
-            if (*outp++ != '#') {
-              lexerror("Single '#' in identifier -- use '##' for token pasting");
-            }
-            outp -= 2;
-            if (!expand_define()) {
-              if (partp + (r = strlen(yytext)) + (function_flag ? 3 : 0) - partial > MAXLINE) {
-                lexerror("Pasted token is too long");
-              }
+          outp--;
+          ident_hash_elem_t *ihe;
+          if ((ihe = lookup_ident(yytext))) {
+            if (ihe->token & IHE_RESWORD) {
               if (function_flag) {
-                strcpy(partp, "(: ");
-                partp += 3;
+                function_flag = 0;
+                add_input(yytext);
+                push_function_context();
+                return L_FUNCTION_OPEN;
               }
-              strcpy(partp, yytext);
-              partp += r;
-              outp += 2;
-            }
-          } else if (partp != partial) {
-            outp--;
-            if (!expand_define()) {
-              add_input(yytext);
-            }
-            while ((c = *outp++) == ' ') {
-              ;
-            }
-            outp--;
-            add_input(partial);
-            partp = partial;
-            partial[0] = 0;
-          } else {
-            outp--;
-            if (!expand_define()) {
-              ident_hash_elem_t *ihe;
-              if ((ihe = lookup_ident(yytext))) {
-                if (ihe->token & IHE_RESWORD) {
-                  if (function_flag) {
-                    function_flag = 0;
-                    add_input(yytext);
-                    push_function_context();
-                    return L_FUNCTION_OPEN;
-                  }
-                  yylval.number = ihe->sem_value;
-                  return ihe->token & TOKEN_MASK;
-                }
-                if (function_flag) {
-                  int val;
-
-                  function_flag = 0;
-                  while ((c = *outp++) == ' ') {
-                    ;
-                  }
-                  outp--;
-                  /* Note that this gets code like:
-                   * #define x :)
-                   * #define y ,
-                   * function f = (: foo x;
-                   * function g = (: bar y 1 :);
-                   *
-                   * wrong.  But that is almost pathological.
-                   */
-                  if (c != ':' && c != ',') {
-                    return old_func();
-                  }
-                  if ((val = ihe->dn.local_num) >= 0) {
-                    if (c == ',') {
-                      return old_func();
-                    }
-                    yylval.number = (val << 8) | FP_L_VAR;
-                  } else if ((val = ihe->dn.global_num) >= 0) {
-                    if (c == ',') {
-                      return old_func();
-                    }
-                    yylval.number = (val << 8) | FP_G_VAR;
-                  } else if ((val = ihe->dn.function_num) >= 0) {
-                    yylval.number = (val << 8) | FP_LOCAL;
-                  } else if ((val = ihe->dn.simul_num) >= 0) {
-                    yylval.number = (val << 8) | FP_SIMUL;
-                  } else if ((val = ihe->dn.efun_num) >= 0) {
-                    yylval.number = (val << 8) | FP_EFUN;
-                  } else {
-                    return old_func();
-                  }
-                  return L_NEW_FUNCTION_OPEN;
-                }
-                yylval.ihe = ihe;
-                return L_DEFINED_NAME;
-              }
-              yylval.string = scratch_copy(yytext);
-              return L_IDENTIFIER;
+              yylval.number = ihe->sem_value;
+              return ihe->token & TOKEN_MASK;
             }
             if (function_flag) {
+              int val;
+
               function_flag = 0;
-              add_input("(:");
+              while ((c = *outp++) == ' ') {
+                ;
+              }
+              outp--;
+              /* Note that this gets code like:
+               * #define x :)
+               * #define y ,
+               * function f = (: foo x;
+               * function g = (: bar y 1 :);
+               *
+               * wrong.  But that is almost pathological.
+               */
+              if (c != ':' && c != ',') {
+                return old_func();
+              }
+              if ((val = ihe->dn.local_num) >= 0) {
+                if (c == ',') {
+                  return old_func();
+                }
+                yylval.number = (val << 8) | FP_L_VAR;
+              } else if ((val = ihe->dn.global_num) >= 0) {
+                if (c == ',') {
+                  return old_func();
+                }
+                yylval.number = (val << 8) | FP_G_VAR;
+              } else if ((val = ihe->dn.function_num) >= 0) {
+                yylval.number = (val << 8) | FP_LOCAL;
+              } else if ((val = ihe->dn.simul_num) >= 0) {
+                yylval.number = (val << 8) | FP_SIMUL;
+              } else if ((val = ihe->dn.efun_num) >= 0) {
+                yylval.number = (val << 8) | FP_EFUN;
+              } else {
+                return old_func();
+              }
+              return L_NEW_FUNCTION_OPEN;
             }
+            yylval.ihe = ihe;
+            return L_DEFINED_NAME;
           }
+          if (function_flag) {
+            function_flag = 0;
+            add_input("(:");
+          }
+          yylval.string = scratch_copy(yytext);
+          return L_IDENTIFIER;
           break;
         }
         goto badlex;
@@ -3091,16 +2253,9 @@ void end_new_file() {
     FREE((char *)p);
   }
   inctop = nullptr;
-  while (iftop) {
-    ifstate_t *p;
-
-    p = iftop;
-    iftop = p->next;
-    FREE((char *)p);
-  }
-  if (defines_need_freed) {
-    free_defines();
-    defines_need_freed = 0;
+  if (main_filename) {
+    free_string(const_cast<char *>(main_filename));
+    main_filename = nullptr;
   }
   if (cur_lbuf != &head_lbuf) {
     linked_buf_t *prev_lbuf;
@@ -3113,216 +2268,62 @@ void end_new_file() {
   }
 }
 
-static void add_quoted_predefine(const char *def, const char *val) {
-  char save_buf[MAXLINE];
-
-  strcpy(save_buf, "\"");
-  strcat(save_buf, val);
-  strcat(save_buf, "\"");
-  add_predefine(def, -1, save_buf);
-}
-
-void add_predefines() {
-  char save_buf[1024];
-  int i;
-  lpc_predef_t *tmpf;
-
-  add_predefine("MUDOS", -1, "");
-  add_predefine("FLUFFOS", -1, "");
-
-#define _STR_HELPER(x) #x
-#define _STR(x) _STR_HELPER(x)
-
-#ifdef PACKAGE_DB
-  add_predefine("__PACKAGE_DB__", -1, "");
-#endif
-#ifdef USE_MYSQL
-  add_predefine("__USE_MYSQL__", -1, _STR(USE_MYSQL));
-#endif
-#ifdef USE_POSTGRES
-  add_predefine("__USE_POSTGRES__", -1, _STR(USE_POSTGRES));
-#endif
-#ifdef USE_SQLITE3
-  add_predefine("__USE_SQLITE3__", -1, _STR(USE_SQLITE3));
-#endif
-#ifdef DEFAULT_DB
-  add_predefine("__DEFAULT_DB__", -1, _STR(DEFAULT_DB));
-#endif
-
-  add_predefine("__GET_CHAR_IS_BUFFERED__", -1, "");
-  // all support for DSLIB is built in
-  add_predefine("__DSLIB__", -1, "");
-#ifdef PACKAGE_DWLIB
-  add_predefine("__DWLIB__", -1, "");
-#endif
-
-  // Adding version
-  sprintf(save_buf, "%s", PROJECT_VERSION);
-  add_quoted_predefine("__VERSION__", save_buf);
-
-  sprintf(save_buf, "%d", external_port[0].port);
-  add_predefine("__PORT__", -1, save_buf);
-  for (i = 0; i < (sizeof(option_defs) / sizeof(const char *)); i += 2) {
-    add_predefine(option_defs[i], -1, option_defs[i + 1]);
-  }
-  add_quoted_predefine("__ARCH__", ARCH);
-  add_quoted_predefine("__COMPILER__", COMPILER);
-  add_quoted_predefine("__CXXFLAGS__", CXXFLAGS);
-
-  /* Backwards Compat */
-  add_quoted_predefine("MUD_NAME", CONFIG_STR(__MUD_NAME__));
-#ifdef F_ED
-  add_predefine("HAS_ED", -1, "");
-#endif
-#ifdef F_PRINTF
-  add_predefine("HAS_PRINTF", -1, "");
-#endif
-#if (defined(RUSAGE) || defined(GET_PROCESS_STATS) || defined(TIMES))
-  add_predefine("HAS_RUSAGE", -1, "");
-#endif
-  add_predefine("HAS_DEBUG_LEVEL", -1, "");
-#ifdef DEBUG
-  add_predefine("__DEBUG__", -1, "");
-#endif
-  for (tmpf = lpc_predefs; tmpf; tmpf = tmpf->next) {
-    char namebuf[NSIZE];
-    char mtext[MLEN];
-
-    *mtext = '\0';
-    sscanf(tmpf->flag, "%[^=]=%[ -~=]", namebuf, mtext);
-    if (strlen(namebuf) >= NSIZE) {
-      fatal("NSIZE exceeded");
-    }
-    if (strlen(mtext) >= MLEN) {
-      fatal("MLEN exceeded");
-    }
-    add_predefine(namebuf, -1, mtext);
-  }
-  sprintf(save_buf, "%zu", sizeof(LPC_INT));
-  add_predefine("SIZEOFINT", -1, save_buf);
-
-  sprintf(save_buf, "%" LPC_INT_FMTSTR_P, LPC_INT_MAX);
-  add_predefine("MAX_INT", -1, save_buf);
-
-  sprintf(save_buf, "%" LPC_INT_FMTSTR_P, LPC_INT_MIN);
-  add_predefine("MIN_INT", -1, save_buf);
-
-  sprintf(save_buf, "%" LPC_FLOAT_FMTSTR_P, LPC_FLOAT_MAX);
-  add_predefine("MAX_FLOAT", -1, save_buf);
-
-  sprintf(save_buf, "%" LPC_FLOAT_FMTSTR_P, LPC_FLOAT_MIN);
-  add_predefine("MIN_FLOAT", -1, save_buf);
-
-  // Following compile time configs are now always true
-  add_predefine("__CACHE_STATS__", -1, "");
-  add_predefine("__STRING_STATS__", -1, "");
-  add_predefine("__CLASS_STATS__", -1, "");
-  add_predefine("__ARRAY_STATS__", -1, "");
-  add_predefine("__CALLOUT_HANDLES__", -1, "");
-  add_predefine("__ARGUMENTS_IN_TRACEBACK__", -1, "");
-  add_predefine("__LOCALS_IN_TRACEBACK__", -1, "");
-  add_predefine("__DEBUG_MACRO__", -1, "");
-
-  // Following compile time configs has been changed into runtime configs.
-  if (CONFIG_INT(__RC_SANE_EXPLODE_STRING__)) {
-    add_predefine("__SANE_EXPLODE_STRING__", -1, "");
-  }
-  if (CONFIG_INT(__RC_REVERSIBLE_EXPLODE_STRING__)) {
-    add_predefine("__REVERSIBLE_EXPLODE_STRING__", -1, "");
-  }
-  if (CONFIG_INT(__RC_SANE_SORTING__)) {
-    add_predefine("__SANE_SORTING__", -1, "");
-  }
-  if (CONFIG_INT(__RC_WOMBLES__)) {
-    add_predefine("__WOMBLES__", -1, "");
-  }
-  if (CONFIG_INT(__RC_CALL_OTHER_TYPE_CHECK__)) {
-    add_predefine("__CALL_OTHER_TYPE_CHECK__", -1, "");
-  }
-  if (CONFIG_INT(__RC_CALL_OTHER_WARN__)) {
-    add_predefine("__CALL_OTHER_WARN__", -1, "");
-  }
-  if (CONFIG_INT(__RC_MUDLIB_ERROR_HANDLER__)) {
-    add_predefine("__MUDLIB_ERROR_HANDLER__", -1, "");
-  }
-  if (CONFIG_INT(__RC_NO_RESETS__)) {
-    add_predefine("__NO_RESETS__", -1, "");
-  }
-  if (CONFIG_INT(__RC_LAZY_RESETS__)) {
-    add_predefine("__LAZY_RESETS__", -1, "");
-  }
-  if (CONFIG_INT(__RC_RANDOMIZED_RESETS__)) {
-    add_predefine("__RANDOMIZED_RESETS__", -1, "");
-  }
-  if (CONFIG_INT(__RC_THIS_PLAYER_IN_CALL_OUT__)) {
-    add_predefine("__THIS_PLAYER_IN_CALL_OUT__", -1, "");
-  }
-  if (CONFIG_INT(__RC_TRACE__)) {
-    add_predefine("__TRACE__", -1, "");
-  }
-  if (CONFIG_INT(__RC_TRACE_CODE__)) {
-    add_predefine("__TRACE_CODE__", -1, "");
-  }
-  if (CONFIG_INT(__RC_INTERACTIVE_CATCH_TELL__)) {
-    add_predefine("__INTERACTIVE_CATCH_TELL__", -1, "");
-  }
-  if (CONFIG_INT(__RC_RECEIVE_SNOOP__)) {
-    add_predefine("__RECEIVE_SNOOP__", -1, "");
-  }
-  if (CONFIG_INT(__RC_SNOOP_SHADOWED__)) {
-    add_predefine("__SNOOP_SHADOWED__", -1, "");
-  }
-  if (CONFIG_INT(__RC_REVERSE_DEFER__)) {
-    add_predefine("__REVERSE_DEFER__", -1, "");
-  }
-  if (CONFIG_INT(__RC_HAS_CONSOLE__)) {
-    add_predefine("__HAS_CONSOLE__", -1, "");
-  }
-  if (CONFIG_INT(__RC_NONINTERACTIVE_STDERR_WRITE__)) {
-    add_predefine("__NONINTERACTIVE_STDERR_WRITE__", -1, "");
-  }
-  if (CONFIG_INT(__RC_TRAP_CRASHES__)) {
-    add_predefine("__TRAP_CRASHES__", -1, "");
-  }
-  if (CONFIG_INT(__RC_OLD_TYPE_BEHAVIOR__)) {
-    add_predefine("__OLD_TYPE_BEHAVIOR__", -1, "");
-  }
-  if (CONFIG_INT(__RC_OLD_RANGE_BEHAVIOR__)) {
-    add_predefine("__OLD_RANGE_BEHAVIOR__", -1, "");
-  }
-  if (CONFIG_INT(__RC_WARN_OLD_RANGE_BEHAVIOR__)) {
-    add_predefine("__WARN_OLD_RANGE_BEHAVIOR__", -1, "");
-  }
-  if (CONFIG_INT(__RC_SUPPRESS_ARGUMENT_WARNINGS__)) {
-    add_predefine("__SUPPRESS_ARGUMENT_WARNINGS__", -1, "");
-  }
-}
-
 void start_new_file(std::unique_ptr<LexStream> stream) {
-  if (defines_need_freed) {
-    free_defines();
+  if (!main_filename && current_file) {
+    main_filename = make_shared_string(current_file);
   }
-  defines_need_freed = 1;
-  if (current_file) {
-    char *dir;
-    char *tmp;
-    int ln;
+  // 1. Read the incoming stream fully into a std::string
+  std::string source_code;
+  char buf[8192];
+  size_t n;
+  while ((n = stream->read(buf, sizeof(buf))) > 0) {
+    source_code.append(buf, n);
+  }
+  stream->close();
 
-    ln = strlen(current_file);
-    dir = reinterpret_cast<char *>(DMALLOC(ln + 4, TAG_COMPILER, "start_new_file"));
-    dir[0] = '"';
-    dir[1] = '/';
-    memcpy(dir + 2, current_file, ln);
-    dir[ln + 2] = '"';
-    dir[ln + 3] = 0;
-    add_define("__FILE__", -1, dir);
-    tmp = strrchr(dir, '/');
-    tmp[1] = '"';
-    tmp[2] = 0;
-    add_define("__DIR__", -1, dir);
-    FREE(dir);
+  // 2. Prepend global include file if configured
+  std::string merged_code;
+  auto glf = CONFIG_STR(__GLOBAL_INCLUDE_FILE__);
+  if (glf != nullptr && strlen(glf) > 0) {
+    merged_code = "#include ";
+    merged_code += glf;
+    merged_code += "\n#line 1 \"";
+    if (current_file) {
+      merged_code += current_file;
+    } else {
+      merged_code += "unknown";
+    }
+    merged_code += "\"\n";
   }
-  current_stream = std::move(stream);
+  merged_code += source_code;
+
+  // 3. Run the preprocessor
+  std::string preprocessed;
+  std::vector<std::string> prep_errors;
+  {
+    LpcPreprocessor preprocessor(std::move(merged_code), current_file);
+    preprocessed = preprocessor.preprocess();
+    prep_errors = preprocessor.errors();
+  }
+
+  // 4. Report preprocessor errors/warnings to the compiler
+  for (const auto& err : prep_errors) {
+    size_t colon = err.find(':');
+    if (colon != std::string::npos) {
+      int err_line = atoi(err.substr(0, colon).c_str());
+      std::string msg = err.substr(colon + 2);
+      int saved_line = current_line;
+      current_line = err_line;
+      yyerror(msg.c_str());
+      current_line = saved_line;
+    } else {
+      yyerror(err.c_str());
+    }
+  }
+
+  // 5. Feed the preprocessed output to the lexer
+  current_stream = std::make_unique<StringLexStream>(std::move(preprocessed));
+
   lex_fatal = 0;
   last_function_context = -1;
   current_function_context = nullptr;
@@ -3337,17 +2338,7 @@ void start_new_file(std::unique_ptr<LexStream> stream) {
   current_line_saved = 0;
   function_flag = 0;
 
-  auto glf = CONFIG_STR(__GLOBAL_INCLUDE_FILE__);
-  if (glf != nullptr && strlen(glf) > 0) {
-    char *gifile;
-
-    /* need a writable copy */
-    gifile = alloc_cstring(glf, "global include");
-    handle_include(gifile, 1);
-    FREE(gifile);
-  } else {
-    refill_buffer();
-  }
+  refill_buffer();
 }
 
 const char *query_instr_name(int instr) {
@@ -3373,200 +2364,7 @@ const char *query_instr_name(int instr) {
   }
 }
 
-#define add_instr_name(w, x, y, z) int_add_instr_name(w, y, z)
 
-static void int_add_instr_name(const char *name, int n, short t) {
-  instrs[n].name = name;
-  instrs[n].ret_type = t;
-}
-
-// TODO: These should have been in same order as generated opcodes.h
-static void init_instrs() {
-  unsigned int i, n;
-
-  // operators
-  for (i = 0; i < EFUN_BASE; i++) {
-    instrs[i].name = operator_names[i];
-    instrs[i].ret_type = T_ANY;
-  }
-
-  for (i = 0; i < size_of_predefs; i++) {
-    n = predefs[i].token;
-    if (n & F_ALIAS_FLAG) {
-      predefs[i].token ^= F_ALIAS_FLAG;
-    } else {
-      instrs[n].min_arg = predefs[i].min_args;
-      instrs[n].max_arg = predefs[i].max_args;
-      instrs[n].name = predefs[i].word;
-      instrs[n].type[0] = predefs[i].arg_type1;
-      instrs[n].type[1] = predefs[i].arg_type2;
-      instrs[n].type[2] = predefs[i].arg_type3;
-      instrs[n].type[3] = predefs[i].arg_type4;
-      instrs[n].Default = predefs[i].Default;
-      instrs[n].ret_type = predefs[i].ret_type;
-      instrs[n].arg_index = predefs[i].arg_index;
-    }
-  }
-/*
- * eoperators have a return type now.  T_* is used instead of TYPE_*
- * since operators can return multiple types.
- */
-#define OR_BUFFER | T_BUFFER
-
-  add_instr_name("<", "c_lt();\n", F_LT, T_NUMBER);
-  add_instr_name(">", "c_gt();\n", F_GT, T_NUMBER);
-  add_instr_name("<=", "c_le();\n", F_LE, T_NUMBER);
-  add_instr_name(">=", "c_ge();\n", F_GE, T_NUMBER);
-  add_instr_name("==", "f_eq();\n", F_EQ, T_NUMBER);
-  add_instr_name("+=", "c_add_eq(0);\n", F_ADD_EQ, T_ANY);
-  add_instr_name("(void)+=", "c_add_eq(1);\n", F_VOID_ADD_EQ, T_NUMBER);
-  add_instr_name("!", "c_not();\n", F_NOT, T_NUMBER);
-  add_instr_name("&", "f_and();\n", F_AND, T_ARRAY | T_NUMBER);
-  add_instr_name("&=", "f_and_eq();\n", F_AND_EQ, T_NUMBER);
-  add_instr_name("index", "c_index();\n", F_INDEX, T_ANY);
-  add_instr_name("member", "c_member(%i);\n", F_MEMBER, T_ANY);
-  add_instr_name("new_empty_class", "c_new_class(%i, 0);\n", F_NEW_EMPTY_CLASS, T_ANY);
-  add_instr_name("new_class", "c_new_class(%i, 1);\n", F_NEW_CLASS, T_ANY);
-  add_instr_name("rindex", "c_rindex();\n", F_RINDEX, T_ANY);
-  add_instr_name("loop_cond_local", "C_LOOP_COND_LV(%i, %i); if (lpc_int)\n", F_LOOP_COND_LOCAL,
-                 -1);
-  add_instr_name("loop_cond_number", "C_LOOP_COND_NUM(%i, %i); if (lpc_int)\n", F_LOOP_COND_NUMBER,
-                 -1);
-  add_instr_name("loop_incr", "C_LOOP_INCR(%i);\n", F_LOOP_INCR, -1);
-  add_instr_name("foreach", 0, F_FOREACH, -1);
-  add_instr_name("exit_foreach", "c_exit_foreach();\n", F_EXIT_FOREACH, -1);
-  add_instr_name("expand_varargs", 0, F_EXPAND_VARARGS, -1);
-  add_instr_name("next_foreach", "c_next_foreach();\n", F_NEXT_FOREACH, -1);
-  add_instr_name("member_lvalue", "c_member_lvalue(%i);\n", F_MEMBER_LVALUE, T_LVALUE);
-  add_instr_name("index_lvalue", "push_indexed_lvalue(0);\n", F_INDEX_LVALUE,
-                 T_LVALUE | T_LVALUE_BYTE);
-  add_instr_name("rindex_lvalue", "push_indexed_lvalue(1);\n", F_RINDEX_LVALUE,
-                 T_LVALUE | T_LVALUE_BYTE);
-  add_instr_name("nn_range_lvalue", "push_lvalue_range(0x00);\n", F_NN_RANGE_LVALUE,
-                 T_LVALUE_RANGE);
-  add_instr_name("nr_range_lvalue", "push_lvalue_range(0x01);\n", F_NR_RANGE_LVALUE,
-                 T_LVALUE_RANGE);
-  add_instr_name("rr_range_lvalue", "push_lvalue_range(0x11);\n", F_RR_RANGE_LVALUE,
-                 T_LVALUE_RANGE);
-  add_instr_name("rn_range_lvalue", "push_lvalue_range(0x10);\n", F_RN_RANGE_LVALUE,
-                 T_LVALUE_RANGE);
-  add_instr_name("nn_range", "f_range(0x00);\n", F_NN_RANGE, T_ARRAY | T_STRING OR_BUFFER);
-  add_instr_name("rr_range", "f_range(0x11);\n", F_RR_RANGE, T_ARRAY | T_STRING OR_BUFFER);
-  add_instr_name("nr_range", "f_range(0x01);\n", F_NR_RANGE, T_ARRAY | T_STRING OR_BUFFER);
-  add_instr_name("rn_range", "f_range(0x10);\n", F_RN_RANGE, T_ARRAY | T_STRING OR_BUFFER);
-  add_instr_name("re_range", "f_extract_range(1);\n", F_RE_RANGE, T_ARRAY | T_STRING OR_BUFFER);
-  add_instr_name("ne_range", "f_extract_range(0);\n", F_NE_RANGE, T_ARRAY | T_STRING OR_BUFFER);
-  add_instr_name("global", "C_GLOBAL(%i);\n", F_GLOBAL, T_ANY);
-  add_instr_name("local", "C_LOCAL(%i);\n", F_LOCAL, T_ANY);
-  add_instr_name("make_ref", "c_make_ref(%i);\n", F_MAKE_REF, T_REF);
-  add_instr_name("kill_refs", "c_kill_refs(%i);\n", F_KILL_REFS, T_ANY);
-  add_instr_name("ref", "C_REF(%i);\n", F_REF, T_ANY);
-  add_instr_name("ref_lvalue", "C_REF_LVALUE(%i);\n", F_REF_LVALUE, T_LVALUE);
-  add_instr_name("transfer_local", "C_TRANSFER_LOCAL(%i);\n", F_TRANSFER_LOCAL, T_ANY);
-  add_instr_name("number", 0, F_NUMBER, T_NUMBER);
-  add_instr_name("real", 0, F_REAL, T_REAL);
-  add_instr_name("local_lvalue", "C_LVALUE(fp + %i);\n", F_LOCAL_LVALUE, T_LVALUE);
-  add_instr_name("while_dec", "C_WHILE_DEC(%i); if (lpc_int)\n", F_WHILE_DEC, -1);
-  add_instr_name("const1", "push_number(1);\n", F_CONST1, T_NUMBER);
-  add_instr_name("subtract", "c_subtract();\n", F_SUBTRACT, T_NUMBER | T_REAL | T_ARRAY);
-  add_instr_name("(void)assign", "c_void_assign();\n", F_VOID_ASSIGN, T_NUMBER);
-  add_instr_name("(void)assign_local", "c_void_assign_local(fp + %i);\n", F_VOID_ASSIGN_LOCAL,
-                 T_NUMBER);
-  add_instr_name("assign", "c_assign();\n", F_ASSIGN, T_ANY);
-  add_instr_name("branch", 0, F_BRANCH, -1);
-  add_instr_name("bbranch", 0, F_BBRANCH, -1);
-  add_instr_name("byte", 0, F_BYTE, T_NUMBER);
-  add_instr_name("-byte", 0, F_NBYTE, T_NUMBER);
-  add_instr_name("branch_ne", 0, F_BRANCH_NE, -1);
-  add_instr_name("branch_ge", 0, F_BRANCH_GE, -1);
-  add_instr_name("branch_le", 0, F_BRANCH_LE, -1);
-  add_instr_name("branch_eq", 0, F_BRANCH_EQ, -1);
-  add_instr_name("bbranch_lt", 0, F_BBRANCH_LT, -1);
-  add_instr_name("bbranch_when_zero", 0, F_BBRANCH_WHEN_ZERO, -1);
-  add_instr_name("bbranch_when_non_zero", 0, F_BBRANCH_WHEN_NON_ZERO, -1);
-  add_instr_name("branch_when_zero", 0, F_BRANCH_WHEN_ZERO, -1);
-  add_instr_name("branch_when_non_zero", 0, F_BRANCH_WHEN_NON_ZERO, -1);
-  add_instr_name("pop", "pop_stack();\n", F_POP_VALUE, -1);
-  add_instr_name("const0", "push_number(0);\n", F_CONST0, T_NUMBER);
-#ifdef F_JUMP_WHEN_ZERO
-  add_instr_name("jump_when_zero", F_JUMP_WHEN_ZERO, -1);
-  add_instr_name("jump_when_non_zero", F_JUMP_WHEN_NON_ZERO, -1);
-#endif
-#ifdef F_LOR
-  add_instr_name("||", 0, F_LOR, -1);
-  add_instr_name("&&", 0, F_LAND, -1);
-#endif
-#ifdef F_LOR_EQ
-  add_instr_name("||=", 0, F_LOR_EQ, -1);
-#endif
-#ifdef F_LAND_EQ
-  add_instr_name("&&=", 0, F_LAND_EQ, -1);
-#endif
-#ifdef F_NULLISH
-  add_instr_name("??", 0, F_NULLISH, -1);
-#endif
-#ifdef F_NULLISH_EQ
-  add_instr_name("??=", 0, F_NULLISH_EQ, -1);
-#endif
-#ifdef F_ASSIGN_VALUE
-  add_instr_name("assign_value", 0, F_ASSIGN_VALUE, -1);
-#endif
-  add_instr_name("-=", "f_sub_eq();\n", F_SUB_EQ, T_ANY);
-#ifdef F_JUMP
-  add_instr_name("jump", F_JUMP, -1);
-#endif
-  add_instr_name("return_zero", "c_return_zero();\nreturn;\n", F_RETURN_ZERO, -1);
-  add_instr_name("return", "c_return();\nreturn;\n", F_RETURN, -1);
-  add_instr_name("sscanf", "c_sscanf(%i);\n", F_SSCANF, T_NUMBER);
-  add_instr_name("parse_command", "c_parse_command(%i);\n", F_PARSE_COMMAND, T_NUMBER);
-  add_instr_name("string", 0, F_STRING, T_STRING);
-  add_instr_name("short_string", 0, F_SHORT_STRING, T_STRING);
-  add_instr_name("F_CALL_FUNCTION_BY_ADDRESS", "c_call(%i, %i);\n", F_CALL_FUNCTION_BY_ADDRESS, T_ANY);
-  add_instr_name("call_inherited", "c_call_inherited(%i, %i, %i);\n", F_CALL_INHERITED, T_ANY);
-  add_instr_name("aggregate_assoc", "C_AGGREGATE_ASSOC(%i);\n", F_AGGREGATE_ASSOC, T_MAPPING);
-#ifdef DEBUG
-  add_instr_name("break_point", "break_point();\n", F_BREAK_POINT, -1);
-#endif
-  add_instr_name("aggregate", "C_AGGREGATE(%i);\n", F_AGGREGATE, T_ARRAY);
-  add_instr_name("(::)", 0, F_FUNCTION_CONSTRUCTOR, T_FUNCTION);
-  /* sorry about this one */
-  add_instr_name("simul_efun",
-                 "call_simul_efun(%i, (lpc_int = %i + num_varargs, num_varargs "
-                 "= 0, lpc_int));\n",
-                 F_SIMUL_EFUN, T_ANY);
-  add_instr_name("global_lvalue",
-                 "C_LVALUE(&current_object->variables[variable_index_offset + %i]);\n",
-                 F_GLOBAL_LVALUE, T_LVALUE);
-  add_instr_name("|", "f_or();\n", F_OR, T_ARRAY | T_NUMBER);
-  add_instr_name("<<", "f_lsh();\n", F_LSH, T_NUMBER);
-  add_instr_name(">>", "f_rsh();\n", F_RSH, T_NUMBER);
-  add_instr_name(">>=", "f_rsh_eq();\n", F_RSH_EQ, T_NUMBER);
-  add_instr_name("<<=", "f_lsh_eq();\n", F_LSH_EQ, T_NUMBER);
-  add_instr_name("^", "f_xor();\n", F_XOR, T_NUMBER);
-  add_instr_name("^=", "f_xor_eq();\n", F_XOR_EQ, T_NUMBER);
-  add_instr_name("|=", "f_or_eq();\n", F_OR_EQ, T_NUMBER);
-  add_instr_name("+", "c_add();\n", F_ADD, T_ANY);
-  add_instr_name("!=", "f_ne();\n", F_NE, T_NUMBER);
-  add_instr_name("catch", 0, F_CATCH, T_ANY);
-  add_instr_name("end_catch", 0, F_END_CATCH, -1);
-  add_instr_name("-", "c_negate();\n", F_NEGATE, T_NUMBER | T_REAL);
-  add_instr_name("~", "c_compl();\n", F_COMPL, T_NUMBER);
-  add_instr_name("++x", "c_pre_inc();\n", F_PRE_INC, T_NUMBER | T_REAL);
-  add_instr_name("--x", "c_pre_dec();\n", F_PRE_DEC, T_NUMBER | T_REAL);
-  add_instr_name("*", "c_multiply();\n", F_MULTIPLY, T_REAL | T_NUMBER | T_MAPPING);
-  add_instr_name("*=", "f_mult_eq();\n", F_MULT_EQ, T_REAL | T_NUMBER | T_MAPPING);
-  add_instr_name("/", "c_divide();\n", F_DIVIDE, T_REAL | T_NUMBER);
-  add_instr_name("/=", "f_div_eq();\n", F_DIV_EQ, T_NUMBER | T_REAL);
-  add_instr_name("%", "c_mod();\n", F_MOD, T_NUMBER);
-  add_instr_name("%=", "f_mod_eq();\n", F_MOD_EQ, T_NUMBER);
-  add_instr_name("inc(x)", "c_inc();\n", F_INC, -1);
-  add_instr_name("dec(x)", "c_dec();\n", F_DEC, -1);
-  add_instr_name("x++", "c_post_inc();\n", F_POST_INC, T_NUMBER | T_REAL);
-  add_instr_name("x--", "c_post_dec();\n", F_POST_DEC, T_NUMBER | T_REAL);
-  add_instr_name("switch", 0, F_SWITCH, -1);
-  add_instr_name("time_expression", 0, F_TIME_EXPRESSION, -1);
-  add_instr_name("end_time_expression", 0, F_END_TIME_EXPRESSION, T_NUMBER);
-}
 
 #define get_next_char(c) \
   if ((c = *outp++) == '\n' && outp == last_nl + 1) refill_buffer()
@@ -3609,160 +2407,7 @@ static int cmygetc() {
   }
 }
 
-// Refill buffer for next line, used for dealing with macro continuation '\ '
-static void refill_on_continuation() {
-  char *p;
-  unsigned char c;
 
-  p = yytext;
-  do {
-    c = *outp++;
-    if (p < yytext + MAXLINE - 5) {
-      *p++ = c;
-    } else {
-      lexerror("Line too long");
-      break;
-    }
-  } while (c != '\n' && c != LEX_EOF);
-  if ((c == '\n') && (outp == last_nl + 1)) {
-    refill_buffer();
-  }
-  *p = 0;
-  // Deal with possible trailing '\r'
-  if (p >= yytext + 2 && p[-2] == '\r' && p[-1] == '\n') {
-    p[-2] = ' ';
-    p[-1] = '\0';
-  } else {
-    // replace \n
-    p[-1] = ' ';
-  }
-  nexpands = 0;
-  current_line++;
-}
-
-static void handle_define(char *yyt) {
-  char namebuf[NSIZE];
-  char args[NARGS][NSIZE];
-  char mtext[MLEN];
-  char *p, *q;
-
-  symbol_record(OP_SYMBOL_DEFINE, current_file, current_line, yyt);
-  p = yyt;
-  strcat(p, " ");
-  q = namebuf;
-  GETALPHA(p, q, namebuf + NSIZE - 1, "Invalid macro name");
-  if (*p == '(') { /* if "function macro" */
-    int squote, dquote;
-    int arg;
-    int inid;
-    char *ids = (char *)nullptr;
-
-    p++; /* skip '(' */
-    SKIPWHITE;
-    if (*p == ')') {
-      arg = 0;
-    } else {
-      for (arg = 0; arg < NARGS;) {
-        q = args[arg];
-        GETALPHA(p, q, args[arg] + NSIZE - 1, "Invalid macro argument");
-        arg++;
-        SKIPWHITE;
-        if (*p == ')') {
-          break;
-        }
-        if (*p++ != ',') {
-          yyerror("Missing ',' in #define parameter list");
-          return;
-        }
-        SKIPWHITE;
-      }
-      if (arg == NARGS) {
-        lexerror("Too many macro arguments");
-        return;
-      }
-    }
-    p++; /* skip ')' */
-    q = mtext;
-    *q++ = ' ';
-    squote = dquote = 0;
-    for (inid = 0; *p;) {
-      if (isalunum((unsigned char)*p)) { /* FIXME */
-        if (!inid) {
-          inid++;
-          ids = p;
-        }
-      } else {
-        if (!squote && !dquote && inid) {
-          int idlen = p - ids;
-          int n, l;
-
-          for (n = 0; n < arg; n++) {
-            l = strlen(args[n]);
-            if (l == idlen && strncmp(args[n], ids, l) == 0) {
-              q -= idlen;
-              *q++ = MARKS;
-              *q++ = n + MARKS + 1;
-              break;
-            }
-          }
-          inid = 0;
-        }
-      }
-      *q = *p;
-      if (*q == '\\' && *++p) {
-        if (q < mtext + MLEN - 2) {
-          q++;
-        } else {
-          lexerror("Macro text too long");
-          return;
-        }
-        *q = *p;
-        /* skip the quote checks if we just had a \ */
-      } else if (*q == '"') {
-        dquote ^= !squote;
-      } else if (*q == '\'') {
-        squote ^= !dquote;
-      }
-
-      if (*p++ == MARKS) {
-        *++q = MARKS;
-      }
-      if (q < mtext + MLEN - 2) {
-        q++;
-      } else {
-        lexerror("Macro text too long");
-        return;
-      }
-      if (!*p && p[-2] == '\\') {
-        q -= 2;
-        refill_on_continuation();
-        p = yytext;
-      }
-    }
-    *--q = 0;
-    add_define(namebuf, arg, mtext);
-  } else if (is_wspace(*p) || (*p == '\\')) {
-    for (q = mtext; *p;) {
-      *q = *p++;
-      if (q < mtext + MLEN - 2) {
-        q++;
-      } else {
-        lexerror("Macro text too long");
-        return;
-      }
-      if (!*p && p >= yytext + 2 && p[-2] == '\\') {  // we copied something
-        q -= 2;
-        refill_on_continuation();
-        p = yytext;
-      }
-    }
-    *--q = 0;
-    add_define(namebuf, -1, mtext);
-  } else {
-    lexerror("Illegal macro symbol");
-  }
-  return;
-}
 
 /* IDEA: linked buffers, to allow "unlimited" buffer expansion */
 static void add_input(const char *p) {
@@ -3812,510 +2457,8 @@ static void add_input(const char *p) {
   strncpy(outp, p, l);
 }
 
-#ifdef DEBUGMALLOC_EXTENSIONS
-void mark_all_defines() {
-  int i;
-  defn_t *tmp;
-
-  for (i = 0; i < inc_list_size; i++) {
-    EXTRA_REF(BLOCK(inc_list[i]))++;
-  }
-
-  for (i = 0; i < DEFHASH; i++) {
-    tmp = defns[i];
-    while (tmp) {
-      DO_MARK(tmp, TAG_PREDEFINES);
-      DO_MARK(tmp->name, TAG_PREDEFINES);
-      DO_MARK(tmp->exps, TAG_PREDEFINES);
-      tmp = tmp->next;
-    }
-  }
-}
-#endif
-
-void print_all_predefines() {
-  std::vector<defn_t *> results;
-
-  for (auto tmp : defns) {
-    while (tmp) {
-      if (tmp->flags == DEF_IS_PREDEF) {
-        results.push_back(tmp);
-      }
-      tmp = tmp->next;
-    }
-  }
-  std::sort(results.begin(), results.end(),
-            [](defn_t *a, defn_t *b) { return strcmp(a->name, b->name) < 0; });
-
-  for (auto &&item : results) {
-    debug_message("#define %s %s\n", item->name, item->exps);
-  }
-
-  results.clear();
-}
-
-static void add_predefine(const char *name, int nargs, const char *exps) {
-  defn_t *p;
-  int h;
-
-  if ((p = lookup_define(name))) {
-    if (nargs != p->nargs || strcmp(exps, p->exps)) {
-      yywarn("redefinition of #define %s\n", name);
-    }
-    p->exps = reinterpret_cast<char *>(
-        DREALLOC(p->exps, strlen(exps) + 1, TAG_PREDEFINES, "add_define: redef"));
-    strcpy(p->exps, exps);
-    p->nargs = nargs;
-  } else {
-    p = reinterpret_cast<defn_t *>(DMALLOC(sizeof(defn_t), TAG_PREDEFINES, "add_define: def"));
-    p->name =
-        reinterpret_cast<char *>(DMALLOC(strlen(name) + 1, TAG_PREDEFINES, "add_define: def name"));
-    strcpy(p->name, name);
-    p->exps =
-        reinterpret_cast<char *>(DMALLOC(strlen(exps) + 1, TAG_PREDEFINES, "add_define: def exps"));
-    strcpy(p->exps, exps);
-    p->flags = DEF_IS_PREDEF;
-    p->nargs = nargs;
-    h = defhash(name);
-    p->next = defns[h];
-    defns[h] = p;
-  }
-}
-
-static void free_defines() {
-  defn_t *p, *q;
-  int i;
-
-  for (i = 0; i < DEFHASH; i++) {
-    for (p = defns[i]; p; p = q) {
-      /* predefines are at the end of the list */
-      if (p->flags & DEF_IS_PREDEF) {
-        break;
-      }
-      q = p->next;
-      FREE(p->name);
-      FREE(p->exps);
-      FREE((char *)p);
-    }
-    defns[i] = p;
-    /* in case they undefined a predef */
-    while (p) {
-      p->flags &= ~DEF_IS_UNDEFINED;
-      p = p->next;
-    }
-  }
-  nexpands = 0;
-}
-
-#define SKIPW      \
-  do {             \
-    c = cmygetc(); \
-  } while (is_wspace(c));
-
-static int extract_args(char **argv, char *argb) {
-  int argc = 0, dquote = 0, parcnt = 0, squote = 0;
-  char *out;
-  unsigned char c;
-
-  SKIPW;
-  if (c != '(') {
-    yyerror("Missing '(' in macro call");
-    if (c == '\n' && outp == last_nl + 1) {
-      refill_buffer();
-    }
-    return -1;
-  }
-
-  SKIPW;
-  if (c == ')') {
-    return 0;
-  }
-
-  argv[0] = out = argb;
-  while (argc < NARGS) {
-    switch (c) {
-      case '\"':
-        if (!squote) {
-          dquote ^= 1;
-        }
-        break;
-      case '\'':
-        if (!dquote) {
-          squote ^= 1;
-        }
-        break;
-      case '\\':
-        if (squote || dquote) {
-          *out++ = c;
-          get_next_char(c);
-        }
-        break;
-      case '(':
-        if (!squote && !dquote) {
-          parcnt++;
-        }
-        break;
-      case ')':
-        if (!squote && !dquote) {
-          parcnt--;
-        }
-        break;
-      case '\n':
-        if (outp == last_nl + 1) {
-          refill_buffer();
-        }
-        if (squote || dquote) {
-          lexerror("Newline in string");
-          return -1;
-        }
-        /* Change this to a space so we don't count it more than once */
-        current_line++;
-        total_lines++;
-        c = ' ';
-        break;
-      case LEX_EOF:
-        lexerror("Unexpected end of file");
-        return YYEOF;
-    }
-
-    /* negative parcnt means we're done collecting args */
-    if (parcnt < 0 || (c == ',' && !parcnt && !dquote && !squote)) {
-      /* strip off trailing whitespace char if there was one */
-      if (uisspace(*(out - 1))) {
-        *(out - 1) = 0;
-      } else {
-        *out++ = 0;
-      }
-      if (parcnt < 0) {
-        return argc + 1;
-      }
-      argv[++argc] = out;
-    } else {
-      /* don't save leading whitespace and don't accumulate trailing whitespace
-       */
-      if (!uisspace(c) || dquote || squote || (out > argv[argc] && !uisspace(*(out - 1)))) {
-        if (out >= argb + DEFMAX - NARGS) {
-          lexerror("Macro argument overflow");
-          return -1;
-        }
-        *out++ = c;
-      }
-    }
-
-    if (!squote && !dquote) {
-      c = cmygetc();
-    } else {
-      get_next_char(c);
-    }
-  }
-
-  lexerror("Maximum macro argument count exceeded");
-  return -1;
-}
-
-/* Check if yytext is a macro and expand if it is. */
-static char *expand_define2(char *text) {
-  int argc = 0, i, paste = 0, pasting = 0;
-  defn_t *macro;
-  char expbuf[DEFMAX], *argv[NARGS], *expand_buffer, *in, *out, *freeme = nullptr;
-
-  /* special handling for __LINE__ macro */
-  if (!strcmp(text, "__LINE__")) {
-    expand_buffer = reinterpret_cast<char *>(DMALLOC(20, TAG_COMPILER, "expand_define2"));
-    sprintf(expand_buffer, "%i", current_line);
-    return expand_buffer;
-  }
-
-  /* have we already expanded this macro? */
-  for (i = 0; i < expand_depth; i++) {
-    if (!strcmp(expands[i], text)) {
-      return nullptr;
-    }
-  }
-  expands[expand_depth++] = text;
-
-  if (nexpands++ > EXPANDMAX) {
-    expand_depth--;
-    lexerror("Too many macro expansions");
-    return nullptr;
-  }
-
-  macro = lookup_define(text);
-  if (!macro) {
-    expand_depth--;
-    return nullptr;
-  }
-
-  if (macro->nargs >= 0) {
-    if ((argc = extract_args(argv, expbuf)) == -1) {
-      expand_depth--;
-      return nullptr;
-    }
-    if (argc != macro->nargs) {
-      expand_depth--;
-      yyerror("Wrong number of macro arguments");
-      return nullptr;
-    }
-  }
-
-  if (!argc) {
-    expand_buffer =
-        reinterpret_cast<char *>(DMALLOC(strlen(macro->exps) + 1, TAG_COMPILER, "expand_define2"));
-    strcpy(expand_buffer, macro->exps);
-    expand_depth--;
-    return expand_buffer;
-  }
-
-  /* Perform expansion with args */
-  in = macro->exps;
-  out = expand_buffer = reinterpret_cast<char *>(DMALLOC(DEFMAX, TAG_COMPILER, "expand_define2"));
-
-#define SAVECHAR(x)                                                  \
-  SAFE(                                                              \
-      if (out + 1 < expand_buffer + DEFMAX) { *out++ = (x); } else { \
-        if (freeme) FREE(freeme);                                    \
-        FREE(expand_buffer);                                         \
-        lexerror("Macro expansion overflow");                        \
-        expand_depth--;                                              \
-        return 0;                                                    \
-      })
-
-#define SAVESTR(x, y)                           \
-  SAFE(                                         \
-      if (out + (y) < expand_buffer + DEFMAX) { \
-        memcpy(out, (x), (y));                  \
-        out += (y);                             \
-      } else {                                  \
-        if (freeme) FREE(freeme);               \
-        FREE(expand_buffer);                    \
-        lexerror("Macro expansion overflow");   \
-        expand_depth--;                         \
-        return 0;                               \
-      } if (freeme) {                           \
-        FREE(freeme);                           \
-        freeme = 0;                             \
-      })
-
-  while (*in) {
-    char *skip = in + 1;
-
-    if (*in == MARKS && *++in != MARKS) {
-      char *exp;
-
-      exp = argv[*in++ - MARKS - 1];
-
-      if (paste) {
-        paste = 0;
-        *(out - 1) = '\"';
-        while (*exp) {
-          switch (*exp) {
-            case '\"':
-              SAVECHAR('\\');
-              break;
-            case '\\':
-              SAVECHAR(*exp);
-              exp++;
-              break;
-          }
-          SAVECHAR(*exp);
-          exp++;
-        }
-        SAVECHAR('\"');
-      } else {
-        int len;
-
-        /* don't expand if token pasting with ## */
-        if (!pasting && (freeme = expand_define2(exp)) != nullptr) {
-          exp = freeme;
-        }
-        len = strlen(exp);
-        SAVESTR(exp, len);
-      }
-    } else {
-      paste = (*in == '#');
-      /* FIXME: Here we need to recursively expand any macros that we
-       * come across.  This cannot possibly be done the way lex.c is
-       * currently architected.  I've tried.  This all needs to be
-       * redone anyway, but this just going to have to do for now :-(
-       */
-      SAVECHAR(*in);
-      in++;
-    }
-
-    /* skip over whitespace and see if we've got ## for token pasting.  if
-     * we do, skip over it and continue at the first non-whitespace char.
-     * note that comments are not considered whitespace here like they
-     * should be.
-     */
-    pasting = 0;
-    while (*skip && uisspace(*skip)) {
-      skip++;
-    }
-    if (*skip == '#' && *(skip + 1) == '#') {
-      skip += 2;
-      /* guaranteed by add_define to not have end of input before non-whitespace
-       */
-      while (uisspace(*skip)) {
-        skip++;
-      }
-      in = skip;
-      pasting = (*in == MARKS && *(in + 1) != MARKS);
-    }
-  }
-
-  *out = 0;
-  expand_depth--;
-  return expand_buffer;
-}
-
-int expand_define(void) {
-  char *expand_buffer;
-
-  if ((expand_buffer = expand_define2(yytext)) != nullptr) {
-    add_input(expand_buffer);
-    FREE(expand_buffer);
-    return 1;
-  }
-
-  return 0;
-}
-
-/* Stuff to evaluate expression.  I havn't really checked it. /LA
-** Written by "J\"orn Rennecke" <amylaar@cs.tu-berlin.de>
-*/
-#define SKPW              \
-  do {                    \
-    c = *outp++;          \
-  } while (is_wspace(c)); \
-  outp--
-
-static char exgetc() {
-  unsigned char c;
-  char *yyp;
-
-  c = *outp++;
-  while (isalpha(c) || c == '_') {
-    yyp = yytext;
-    do {
-      SAVEC;
-      c = *outp++;
-    } while (isalunum(c));
-    outp--;
-    *yyp = '\0';
-    if (strcmp(yytext, "defined") == 0 || strcmp(yytext, "efun_defined") == 0) {
-      int efund = (yytext[0] == 'e');
-      int flag;
-
-      /* handle the defined "function" in #if */
-      do {
-        c = *outp++;
-      } while (is_wspace(c));
-      if (c != '(') {
-        yyerror("Missing ( in defined");
-        continue;
-      }
-      do {
-        c = *outp++;
-      } while (is_wspace(c));
-      yyp = yytext;
-      while (isalunum(c)) {
-        SAVEC;
-        c = *outp++;
-      }
-      *yyp = '\0';
-      while (is_wspace(c)) {
-        c = *outp++;
-      }
-      if (c != ')') {
-        yyerror("Missing ) in defined");
-        continue;
-      }
-      SKPW;
-      if (efund) {
-        ident_hash_elem_t *ihe = lookup_ident(yytext);
-        flag = (ihe && ihe->dn.efun_num != -1);
-      } else {
-        flag = (lookup_define(yytext) != nullptr);
-      }
-      if (flag) {
-        add_input(" 1 ");
-      } else {
-        add_input(" 0 ");
-      }
-    } else {
-      if (!expand_define()) {
-        add_input(" 0 ");
-      }
-    }
-    c = *outp++;
-  }
-  return c;
-}
-
-void set_inc_list(char *list) {
-  int i, size;
-  char *p;
-
-  if (list == nullptr) {
-    debug_message(
-        "The config string 'include dirs' must bet set, \n"
-        "It should contain a list of all directories to be searched, \n"
-        "for include files, separated by a ':'.\n");
-    exit(-1);
-  }
-  size = 1;
-  p = list;
-  while (true) {
-    p = strchr(p, ':');
-    if (!p) {
-      break;
-    }
-    size++;
-    p++;
-  }
-  inc_path = inc_list =
-      reinterpret_cast<const char **>(DCALLOC(size, sizeof(char *), TAG_INC_LIST, "set_inc_list"));
-  inc_path_size = inc_list_size = size;
-  for (i = size - 1; i >= 0; i--) {
-    p = strrchr(list, ':');
-    if (p) {
-      *p = '\0';
-      p++;
-    } else {
-      if (i) {
-        debug_message("Fatal error in set_inc_list: bad state.\n");
-        exit(1);
-      }
-      p = list;
-    }
-    if (*p == '/') {
-      p++;
-    }
-    /*
-     * Even make sure that the mud administrator has not made an error.
-     */
-    if (!legal_path(p)) {
-      debug_message("'include dirs' must give paths without any '..'\n");
-      exit(-1);
-    }
-    inc_list[i] = make_shared_string(p);
-  }
-  for (i = 0; i < size - 1; i++) {
-    list[strlen(list)] = ':';
-  }
-}
-
 const char *main_file_name() {
-  incstate_t *is;
-
-  if (inctop == nullptr) {
-    return current_file;
-  }
-  is = inctop;
-  while (is->next) {
-    is = is->next;
-  }
-  return is->file;
+  return main_filename ? main_filename : current_file;
 }
 
 /* identifier hash table stuff, size must be an even power of two */
@@ -4647,7 +2790,7 @@ void init_identifiers() {
   unsigned int i;
   ident_hash_elem_t *ihe;
 
-  init_instrs();
+
 
   /* allocate all three tables together */
   ident_hash_table = reinterpret_cast<ident_hash_elem_t **>(DCALLOC(
