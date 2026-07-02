@@ -29,7 +29,6 @@
 
 #include "vm/vm.h"
 #include "include/function.h"
-#include "include/opcodes_extra.h"
 #include "efuns.autogen.h"
 #include "vm/internal/base/program.h"
 #include "vm/internal/base/svalue.h"
@@ -108,7 +107,8 @@ static int nexpands = 0;
 static char *expands[EXPANDMAX];
 static int expand_depth = 0;
 
-char yytext[MAXLINE];
+// yytext is now defined by the Flex-generated lex.autogen.cc.
+// YYLMAX (8192) >= MAXLINE (4096) so existing writes are safe.
 char *outp;
 
 typedef struct incstate_s {
@@ -246,7 +246,7 @@ static int get_terminator(char * /*terminator*/);
 static int get_array_block(char * /*term*/);
 static int get_text_block(char * /*term*/);
 static void skip_line(void);
-static void skip_comment(void);
+void skip_comment(void);  // called from lex.l once "/*" is matched by Flex
 static void deltrail(char * /*sp*/);
 static void handle_pragma(char * /*str*/);
 static int cmygetc(void);
@@ -257,8 +257,6 @@ static int old_func(void);
 static ident_hash_elem_t *quick_alloc_ident_entry(void);
 
 int parseStringLiteral(unsigned char c);
-int parseHexIntegerLiteral(unsigned char c);
-int parseBinaryIntegerLiteral(unsigned char c);
 
 
 
@@ -667,7 +665,7 @@ static void skip_line() {
   outp = yyp;
 }
 
-static void skip_comment() {
+void skip_comment() {
   unsigned char c = '*';
   char *yyp = outp;
 
@@ -706,6 +704,23 @@ static void skip_comment() {
         }
       }
     } while (c == '*');
+  }
+}
+
+// Called from lex.l's "\n" rule (Phase 3+): mirrors the newline bookkeeping
+// that used to run inline in yylex_inner()'s switch.
+//
+// Uses >= rather than == : Flex's DFA always fetches one lookahead byte
+// past whatever it just matched (even for an unambiguous single-char rule,
+// to confirm the match can't be extended), so by the time this runs, `outp`
+// may already be one byte past `last_nl + 1` -- an exact-equality check
+// would be skipped entirely, causing refill_buffer() to never fire.
+void lpc_lex_newline() {
+  nexpands = 0;
+  current_line++;
+  total_lines++;
+  if (outp >= last_nl + 1) {
+    refill_buffer();
   }
 }
 
@@ -1027,25 +1042,88 @@ static int old_func() {
   return L_FUNCTION_OPEN;
 }
 
-#define return_assign(opcode) \
-  {                           \
-    yylval.number = opcode;   \
-    return L_ASSIGN;          \
+// Resolves the identifier currently sitting in the global `yytext` (already
+// NUL-terminated) to a token: reserved word, function-pointer reference
+// (only when `function_flag` is set -- exclusively true when called from
+// the '(' case's "(: name" lookahead, never when Flex matches a plain
+// identifier), a known defined name, or a fresh L_IDENTIFIER. Shared by
+// lex.l's identifier rule and the '(' case in yylex_inner() so both paths
+// -- Flex-driven and the legacy "(: name" lookahead -- agree on lookup
+// semantics.
+int lpc_lex_resolve_identifier() {
+  ident_hash_elem_t *ihe;
+  if ((ihe = lookup_ident(yytext))) {
+    if (ihe->token & IHE_RESWORD) {
+      if (function_flag) {
+        function_flag = 0;
+        add_input(yytext);
+        push_function_context();
+        return L_FUNCTION_OPEN;
+      }
+      yylval.number = ihe->sem_value;
+      return ihe->token & TOKEN_MASK;
+    }
+    if (function_flag) {
+      int val;
+      unsigned char c;
+
+      function_flag = 0;
+      while ((c = *outp++) == ' ') {
+        ;
+      }
+      outp--;
+      /* Note that this gets code like:
+       * #define x :)
+       * #define y ,
+       * function f = (: foo x;
+       * function g = (: bar y 1 :);
+       *
+       * wrong.  But that is almost pathological.
+       */
+      if (c != ':' && c != ',') {
+        return old_func();
+      }
+      if ((val = ihe->dn.local_num) >= 0) {
+        if (c == ',') {
+          return old_func();
+        }
+        yylval.number = (val << 8) | FP_L_VAR;
+      } else if ((val = ihe->dn.global_num) >= 0) {
+        if (c == ',') {
+          return old_func();
+        }
+        yylval.number = (val << 8) | FP_G_VAR;
+      } else if ((val = ihe->dn.function_num) >= 0) {
+        yylval.number = (val << 8) | FP_LOCAL;
+      } else if ((val = ihe->dn.simul_num) >= 0) {
+        yylval.number = (val << 8) | FP_SIMUL;
+      } else if ((val = ihe->dn.efun_num) >= 0) {
+        yylval.number = (val << 8) | FP_EFUN;
+      } else {
+        return old_func();
+      }
+      return L_NEW_FUNCTION_OPEN;
+    }
+    yylval.ihe = ihe;
+    return L_DEFINED_NAME;
   }
-#define return_order(opcode) \
-  {                          \
-    yylval.number = opcode;  \
-    return L_ORDER;          \
+  if (function_flag) {
+    function_flag = 0;
+    add_input("(:");
   }
+  yylval.string = scratch_copy(yytext);
+  return L_IDENTIFIER;
+}
 
 /* To halt execution when a #breakpoint line is encountered, set a breakpoint
    at this function */
 static void lex_breakpoint() {}
 
-int yylex() {
+// Hand-written implementation; called by lex.l catch-all during migration.
+// Remove when Phase 5 (yylex_inner catch-all deleted) is complete.
+int yylex_inner() {
   static char partial[MAXLINE + 5]; /* extra 5 for safety buffer */
   static char terminator[MAXLINE + 5];
-  int is_float;
   char *partp;
 
   char *yyp;
@@ -1097,159 +1175,21 @@ int yylex() {
           if (outp == last_nl + 1) {
             refill_buffer();
           }
-          break;
+          // The character right before `outp` was just rewritten to '\n' so
+          // the caller's file resumes on its own line boundary. Whitespace
+          // and comments are Flex-only now (Phase 3), so re-enter Flex's
+          // top-level scanner rather than looping in this switch, which no
+          // longer has a case for '\n'.
+          return yylex();
         }
 
         outp--;
         return -1;
-      case '\r':
-        // ignore these.
-        break;
-      case '\t':
-        if (CONFIG_INT(__RC_WARN_TAB__)) {
-          yywarn("<TAB>");
-        }
-        break;
-      case '\n':
-        nexpands = 0;
-        current_line++;
-        total_lines++;
-        if (outp == last_nl + 1) {
-          refill_buffer();
-        }
-      case ' ':
-      case '\f':
-      case '\v':
-        break;
-      case '+': {
-        switch (*outp++) {
-          case '+':
-            return L_INC;
-          case '=':
-            return_assign(F_ADD_EQ);
-          default:
-            outp--;
-            return '+';
-        }
-      }
-      case '-': {
-        switch (*outp++) {
-          case '>':
-            return L_ARROW;
-          case '-':
-            return L_DEC;
-          case '=':
-            return_assign(F_SUB_EQ);
-          default:
-            outp--;
-            return '-';
-        }
-      }
-      case '&': {
-        switch (*outp++) {
-          case '&':
-            if (*outp == '=') {
-              outp++;
-              return_assign(F_LAND_EQ);
-            }
-            return L_LAND;
-          case '=':
-            return_assign(F_AND_EQ);
-          default:
-            outp--;
-            return '&';
-        }
-      }
-      case '|': {
-        switch (*outp++) {
-          case '|':
-            if (*outp == '=') {
-              outp++;
-              return_assign(F_LOR_EQ);
-            }
-            return L_LOR;
-          case '=':
-            return_assign(F_OR_EQ);
-          default:
-            outp--;
-            return '|';
-        }
-      }
-      case '^': {
-        if (*outp++ == '=') {
-          return_assign(F_XOR_EQ);
-        }
-        outp--;
-        return '^';
-      }
-      case '<': {
-        switch (*outp++) {
-          case '<': {
-            if (*outp++ == '=') {
-              return_assign(F_LSH_EQ);
-            }
-            outp--;
-            return L_LSH;
-          }
-          case '=':
-            return_order(F_LE);
-          default:
-            outp--;
-            return '<';
-        }
-      }
-      case '>': {
-        switch (*outp++) {
-          case '>': {
-            if (*outp++ == '=') {
-              return_assign(F_RSH_EQ);
-            }
-            outp--;
-            return L_RSH;
-          }
-          case '=':
-            return_order(F_GE);
-          default:
-            outp--;
-            return_order(F_GT);
-        }
-      }
-      case '*': {
-        if (*outp++ == '=') {
-          return_assign(F_MULT_EQ);
-        }
-        outp--;
-        return '*';
-      }
-      case '%': {
-        if (*outp++ == '=') {
-          return_assign(F_MOD_EQ);
-        }
-        outp--;
-        return '%';
-      }
-      case '/':
-        switch (*outp++) {
-          case '*':
-            skip_comment();
-            break;
-          case '/':
-            skip_line();
-            break;
-          case '=':
-            return_assign(F_DIV_EQ);
-          default:
-            outp--;
-            return '/';
-        }
-        break;
-      case '=':
-        if (*outp++ == '=') {
-          return L_EQ;
-        }
-        outp--;
-        yylval.number = F_ASSIGN;
-        return L_ASSIGN;
+      // Whitespace, comments, operators, and single-char punctuation are
+      // matched directly by Flex rules in lex.l (Phase 3). Only tokens
+      // that still require multi-character lookahead / side state
+      // ('(' compound tokens, '$' function-pointer params, '#' pragma/line,
+      // literals, and identifiers) remain here.
       case '(':
         yyp = outp;
         if (CONFIG_INT(__RC_WOMBLES__)) {
@@ -1296,7 +1236,18 @@ int yylex() {
 
               if (isalpha(c) || c == '_') {
                 function_flag = 1;
-                goto parse_identifier;
+                yyp = yytext;
+                *yyp++ = c;
+                for (;;) {
+                  c = *outp++;
+                  if (!isalnum(c) && (c != '_')) {
+                    break;
+                  }
+                  SAVEC;
+                }
+                *yyp = 0;
+                outp--;
+                return lpc_lex_resolve_identifier();
               }
 
               outp--;
@@ -1309,126 +1260,6 @@ int yylex() {
             return '(';
           }
         }
-      // $var
-      case '$': {
-        if (!current_function_context) {
-          lexerror("$var illegal outside of function pointer.");
-          return YYerror;
-        }
-        if (current_function_context->num_parameters < 0) {
-          lexerror("$var illegal inside anonymous function pointer.");
-          return YYerror;
-        }
-        if (!isdigit(c = *outp++)) {
-          outp--;
-          return '$';
-        }
-        yyp = yytext;
-        SAVEC;
-        for (;;) {
-          if (!isdigit(c = *outp++)) {
-            break;
-          }
-          SAVEC;
-        }
-        outp--;
-        *yyp = 0;
-        yylval.number = atoll(yytext) - 1;
-        if (yylval.number < 0) {
-          lexerror("In function parameter $num, num must be >= 1.");
-        } else if (yylval.number > 254) {
-          lexerror("only 255 parameters allowed.");
-        } else if (yylval.number >= current_function_context->num_parameters) {
-          current_function_context->num_parameters = yylval.number + 1;
-        }
-        return L_PARAMETER;
-      }
-      case ')':
-      case '{':
-      case '}':
-      case '[':
-      case ']':
-      case ';':
-      case ',':
-      case '~':
-        return c;
-#ifndef USE_TRIGRAPHS
-      case '?':
-        /* Check for ?? and ??= operators */
-        if (*outp == '?') {
-          outp++;
-          if (*outp == '=') {
-            outp++;
-            return_assign(F_NULLISH_EQ);
-          }
-          return L_QUESTION_QUESTION;
-        }
-        return c;
-#else
-      /*
-       * You're probably asking, what the heck are trigraphs?
-       * The character set of C source is contained within seven-bit
-       * ASCII, a superset of ISO 646-1983 Invariant Code Set;
-       * to allow programs to be represented in the reduced set,
-       * certain single characters are replaced by a corresponding
-       * trigraph (3 character) sequence.  These are:
-       *     ??=   #       ??(   [       ??<   {
-       *     ??/   \       ??)   ]       ??>   }
-       *     ??'   ^       ??!   |       ??-   ~
-       */
-      case '?':
-        if (*outp++ != '?') {
-          outp--;
-          return '?';
-        }
-        c = *outp++;
-        if (c == '=') {
-          return_assign(F_NULLISH_EQ);
-        }
-        switch (c) {
-          case '/':
-            return '\\';
-          case '\'':
-            return '^';
-          case '(':
-            return '[';
-          case ')':
-            return ']';
-          case '!':
-            return '|';
-          case '<':
-            return '{';
-          case '>':
-            return '}';
-          case '-':
-            return '~';
-          default:
-            outp--;  // Back up one char (not two - keep the ??)
-            return L_QUESTION_QUESTION;
-        }
-#endif
-      case '!':
-        if (*outp++ == '=') {
-          return L_NE;
-        }
-        outp--;
-        return L_NOT;
-      case ':':
-        if (*outp++ == ':') {
-          return L_COLON_COLON;
-        }
-        outp--;
-        return ':';
-      case '.':
-        if (*outp++ == '.') {
-          if (*outp++ == '.') {
-            return L_DOT_DOT_DOT;
-          }
-          outp--;
-          return L_RANGE;
-        }
-        outp--;
-        return L_DOT;
       case '#':
         if (*(outp - 2) == '\n') {
           char c;
@@ -1511,95 +1342,14 @@ int yylex() {
           } else {
             *--outp = '\n';
           }
-          break;
+          // `outp` was just rewound onto the line's terminator ('\n' or
+          // LEX_EOF). Whitespace/comments are Flex-only now (Phase 3), so
+          // re-enter Flex's top-level scanner rather than looping in this
+          // switch, which no longer has a case for '\n'.
+          return yylex();
         } else {
           goto badlex;
         }
-      case '\'':
-
-        if (*outp++ == '\\') {
-          switch (*outp++) {
-            case 'n':
-              yylval.number = '\n';
-              break;
-            case 't':
-              yylval.number = '\t';
-              break;
-            case 'r':
-              yylval.number = '\r';
-              break;
-            case 'b':
-              yylval.number = '\b';
-              break;
-            case 'a':
-              yylval.number = '\x07';
-              break;
-            case 'e':
-              yylval.number = '\x1b';
-              break;
-            case '\'':
-              yylval.number = '\'';
-              break;
-            case '"':
-              yylval.number = '"';
-              break;
-            case '\\':
-              yylval.number = '\\';
-              break;
-            case '0':
-            case '1':
-            case '2':
-            case '3':
-            case '4':
-            case '5':
-            case '6':
-            case '7':
-            case '8':
-            case '9':
-              outp--;
-              yylval.number = strtoll(outp, &outp, 8);
-              if (yylval.number > 255) {
-                yywarn("Illegal character constant.");
-                yylval.number = 'x';
-              }
-              break;
-            case 'x':
-              if (!isxdigit(static_cast<unsigned char>(*outp))) {
-                yylval.number = 'x';
-                yywarn(
-                    "\\x must be followed by a valid hex value; interpreting "
-                    "as 'x' instead.");
-              } else {
-                yylval.number = strtoll(outp, &outp, 16);
-                if (yylval.number > 255) {
-                  yywarn("Illegal character constant.");
-                  yylval.number = 'x';
-                }
-              }
-              break;
-            case '\n':
-              yylval.number = '\n';
-              current_line++;
-              total_lines++;
-              if ((outp = last_nl + 1)) {
-                refill_buffer();
-              }
-              break;
-            default:
-              yywarn("Unknown \\ escape.");
-              yylval.number = *(outp - 1);
-              break;
-          }
-        } else {
-          yylval.number = *(outp - 1);
-        }
-
-        if (*outp++ != '\'') {
-          outp--;
-          lexerror("Illegal character constant");
-          yylval.number = 0;
-        }
-        return L_NUMBER;
       case '@': {
         int rc;
         int tmp;
@@ -1656,152 +1406,7 @@ int yylex() {
           }
         }
       } break;
-      case '"':
-        return parseStringLiteral(c);
-      case '0':
-        c = *outp++;
-        if (c == 'X' || c == 'x') {
-          yyp = yytext;
-          return parseHexIntegerLiteral(c);
-        } 
-        if (c == 'B' || c == 'b') {
-          yyp = yytext;
-          return parseBinaryIntegerLiteral(c);           
-        }
-        outp--;
-        c = '0';
-      /* fall through */
-      case '1':
-      case '2':
-      case '3':
-      case '4':
-      case '5':
-      case '6':
-      case '7':
-      case '8':
-      case '9': {
-        is_float = 0;
-        yyp = yytext;
-        *yyp++ = c;
-        for (;;) {
-          c = *outp++;
-          if (c == '.') {
-            if (!is_float) {
-              is_float = 1;
-            } else {
-              is_float = 0;
-              yyp--;
-              outp--;
-              break;
-            }
-          } else if (c == '_') {
-            // only allow a single _ between numbers
-            if (isdigit(*outp)) {
-              continue;
-            }
-            break;
-          } else if (!isdigit(c)) {
-            break;
-          }
-          SAVEC;
-        }
-        outp--;
-        *yyp = 0;
-        char *endptr;
-        if (is_float) {
-          yylval.real = strtod(yytext, &endptr);
-          if (endptr != yyp) {
-            yyerror("Invalid float literal: %s", std::string(yytext, yyp - yytext).c_str());
-            return YYerror;
-          }
-          return L_REAL;
-        }
-        yylval.number = strtoll(yytext, &endptr, 10);
-        if (endptr != yyp) {
-          yyerror("Invalid integer literal: %s", std::string(yytext, yyp - yytext).c_str());
-          return YYerror;
-        }
-        return L_NUMBER;
-      }
       default:
-        if (isalpha(c) || c == '_') {
-          int r;
-
-        parse_identifier:
-          yyp = yytext;
-          *yyp++ = c;
-          for (;;) {
-            c = *outp++;
-            if (!isalnum(c) && (c != '_')) {
-              break;
-            }
-            SAVEC;
-          }
-          *yyp = 0;
-          outp--;
-          ident_hash_elem_t *ihe;
-          if ((ihe = lookup_ident(yytext))) {
-            if (ihe->token & IHE_RESWORD) {
-              if (function_flag) {
-                function_flag = 0;
-                add_input(yytext);
-                push_function_context();
-                return L_FUNCTION_OPEN;
-              }
-              yylval.number = ihe->sem_value;
-              return ihe->token & TOKEN_MASK;
-            }
-            if (function_flag) {
-              int val;
-
-              function_flag = 0;
-              while ((c = *outp++) == ' ') {
-                ;
-              }
-              outp--;
-              /* Note that this gets code like:
-               * #define x :)
-               * #define y ,
-               * function f = (: foo x;
-               * function g = (: bar y 1 :);
-               *
-               * wrong.  But that is almost pathological.
-               */
-              if (c != ':' && c != ',') {
-                return old_func();
-              }
-              if ((val = ihe->dn.local_num) >= 0) {
-                if (c == ',') {
-                  return old_func();
-                }
-                yylval.number = (val << 8) | FP_L_VAR;
-              } else if ((val = ihe->dn.global_num) >= 0) {
-                if (c == ',') {
-                  return old_func();
-                }
-                yylval.number = (val << 8) | FP_G_VAR;
-              } else if ((val = ihe->dn.function_num) >= 0) {
-                yylval.number = (val << 8) | FP_LOCAL;
-              } else if ((val = ihe->dn.simul_num) >= 0) {
-                yylval.number = (val << 8) | FP_SIMUL;
-              } else if ((val = ihe->dn.efun_num) >= 0) {
-                yylval.number = (val << 8) | FP_EFUN;
-              } else {
-                return old_func();
-              }
-              return L_NEW_FUNCTION_OPEN;
-            }
-            yylval.ihe = ihe;
-            return L_DEFINED_NAME;
-          }
-          if (function_flag) {
-            function_flag = 0;
-            add_input("(:");
-          }
-          yylval.string = scratch_copy(yytext);
-          return L_IDENTIFIER;
-          break;
-        }
         goto badlex;
     }
   }
@@ -1817,59 +1422,137 @@ badlex: {
 }
 }
 
-int parseBinaryIntegerLiteral(unsigned char c) {
+// Called from lex.l's "$" rule; `c` is unused (kept for signature symmetry
+// with parseStringLiteral()/parseCharLiteral()) -- the '$' itself was
+// already consumed by the caller, and this reads the rest (or bails back to
+// returning a bare '$') directly from `outp`.
+int parseFunctionPointerParam(unsigned char c) {
+  if (!current_function_context) {
+    lexerror("$var illegal outside of function pointer.");
+    return YYerror;
+  }
+  if (current_function_context->num_parameters < 0) {
+    lexerror("$var illegal inside anonymous function pointer.");
+    return YYerror;
+  }
+  if (!isdigit(c = *outp++)) {
+    outp--;
+    return '$';
+  }
+  // Not using the SAVEC macro here: it embeds a `break` intended to bail
+  // out of the switch statement this code used to live in (abandoning this
+  // token and resuming the outer token loop). Now that this is a
+  // standalone function, the equivalent is to abandon this token and let
+  // Flex's top-level scanner pick up the next one.
   char *yyp = yytext;
   for (;;) {
-    c = *outp++;
-    if (c == '_') {
-      switch(*outp) {
-        case '0':
-        case '1': 
-          continue;
-        default:
-          break;
-      }
+    if (yyp >= yytext + MAXLINE - 5) {
+      lexerror("Line too long");
+      return yylex();
     }
-    if (!(c == '0' || c == '1')) {
-        break;
+    *yyp++ = c;
+    if (!isdigit(c = *outp++)) {
+      break;
     }
-    SAVEC;
   }
   outp--;
   *yyp = 0;
-
-  char *endptr;
-  yylval.number = strtol(reinterpret_cast<const char *>(yytext), &endptr, 2); 
-  if (endptr != yyp) {
-    yyerror("Invalid binary integer literal: %s", std::string(yytext, yyp - yytext).c_str());
-    return YYerror;
+  yylval.number = atoll(yytext) - 1;
+  if (yylval.number < 0) {
+    lexerror("In function parameter $num, num must be >= 1.");
+  } else if (yylval.number > 254) {
+    lexerror("only 255 parameters allowed.");
+  } else if (yylval.number >= current_function_context->num_parameters) {
+    current_function_context->num_parameters = yylval.number + 1;
   }
-  return L_NUMBER;
+  return L_PARAMETER;
 }
 
-int parseHexIntegerLiteral(unsigned char c) {
-  char *yyp = yytext;
-  for (;;) {
-    c = *outp++;
-    if (c == '_') {
-      if (isxdigit(*outp)) {
-        continue;
-      }
-      break;
+// Called from lex.l's "'" rule; `c` is unused (kept for signature symmetry
+// with parseStringLiteral()) -- the opening quote was already consumed by
+// the caller, and this reads the rest directly from `outp`.
+int parseCharLiteral(unsigned char c) {
+  if (*outp++ == '\\') {
+    switch (*outp++) {
+      case 'n':
+        yylval.number = '\n';
+        break;
+      case 't':
+        yylval.number = '\t';
+        break;
+      case 'r':
+        yylval.number = '\r';
+        break;
+      case 'b':
+        yylval.number = '\b';
+        break;
+      case 'a':
+        yylval.number = '\x07';
+        break;
+      case 'e':
+        yylval.number = '\x1b';
+        break;
+      case '\'':
+        yylval.number = '\'';
+        break;
+      case '"':
+        yylval.number = '"';
+        break;
+      case '\\':
+        yylval.number = '\\';
+        break;
+      case '0':
+      case '1':
+      case '2':
+      case '3':
+      case '4':
+      case '5':
+      case '6':
+      case '7':
+      case '8':
+      case '9':
+        outp--;
+        yylval.number = strtoll(outp, &outp, 8);
+        if (yylval.number > 255) {
+          yywarn("Illegal character constant.");
+          yylval.number = 'x';
+        }
+        break;
+      case 'x':
+        if (!isxdigit(static_cast<unsigned char>(*outp))) {
+          yylval.number = 'x';
+          yywarn(
+              "\\x must be followed by a valid hex value; interpreting "
+              "as 'x' instead.");
+        } else {
+          yylval.number = strtoll(outp, &outp, 16);
+          if (yylval.number > 255) {
+            yywarn("Illegal character constant.");
+            yylval.number = 'x';
+          }
+        }
+        break;
+      case '\n':
+        yylval.number = '\n';
+        current_line++;
+        total_lines++;
+        if ((outp = last_nl + 1)) {
+          refill_buffer();
+        }
+        break;
+      default:
+        yywarn("Unknown \\ escape.");
+        yylval.number = *(outp - 1);
+        break;
     }
-    if (!isxdigit(c)) {
-      break;
-    }
-    SAVEC;
+  } else {
+    yylval.number = *(outp - 1);
   }
-  outp--;
-  *yyp = 0;
 
-  char *endptr;
-  yylval.number = strtoll(yytext, &endptr, 16);
-  if (endptr != yyp) {
-    yyerror("Invalid hex integer literal: %s", std::string(yytext, yyp - yytext).c_str());
-    return YYerror;
+  if (*outp++ != '\'') {
+    outp--;
+    lexerror("Illegal character constant");
+    yylval.number = 0;
   }
   return L_NUMBER;
 }
@@ -2836,4 +2519,25 @@ void init_identifiers() {
     ihe->sem_value++;
     ihe->dn.efun_num = i;
   }
+}
+
+// Bridge called by Flex's YY_INPUT macro (Phase 3+). Deliberately supplies
+// at most one byte per call (rather than bulk-filling Flex's read buffer)
+// so that `outp` never runs more than a single DFA lookahead character
+// ahead of what Flex has actually matched. lex.l's DEFER_TO_LEGACY_SCANNER
+// relies on that bound to correctly rewind `outp` when handing control
+// back to the raw-outp-reading legacy scanner (yylex_inner()); a bulk read
+// would let refill_buffer() relocate the ring mid-fetch, which the simple
+// rewind arithmetic cannot account for.
+extern "C" int lpc_lex_yy_input(char *buf, int max_size) {
+  if (max_size <= 0) return 0;
+  unsigned char c = static_cast<unsigned char>(*outp);
+  if (c == LEX_EOF) return 0;
+  buf[0] = static_cast<char>(c);
+  ++outp;
+  // >= (not ==): see lpc_lex_newline() for why an exact-equality check can
+  // be skipped when Flex's one-byte DFA lookahead has already moved `outp`
+  // past the trigger position.
+  if (outp >= last_nl + 1) refill_buffer();
+  return 1;
 }
