@@ -1,9 +1,9 @@
 // test_lexer.cc — token-level unit tests for the LPC lexer (Phase 2)
 //
-// Tests are written against the current yylex() entry point so they remain
-// valid through the Flex migration: Phase 1 delegates to yylex_inner(),
-// Phases 3-5 progressively replace rules, and Phase 6 removes yylex_inner()
-// entirely.  The tests don't care which implementation is running.
+// Tests are written against the yylex() entry point (Flex-generated), so
+// they don't care which rule or helper function actually produced a given
+// token as the migration to native Flex rules progressed through Phases
+// 3-5.
 
 #include "base/std.h"
 
@@ -44,9 +44,10 @@ extern YYSTYPE yylval;
 // Tokenize() — feed source through the lexer pipeline.
 //
 // We bypass compile_file()/yyparse() but we still need the compiler's
-// mem_block[] initialized (because yylex_inner() processes #line directives
-// that call add_program_file() → add_to_mem_block()).  We replicate just
-// the minimum init that prolog() does, then undo it in cleanup.
+// mem_block[] initialized (because parseDirective() processes #line
+// directives that call add_program_file() → add_to_mem_block()).  We
+// replicate just the minimum init that prolog() does, then undo it in
+// cleanup.
 // ---------------------------------------------------------------------------
 
 static std::vector<Token> Tokenize(const std::string& source,

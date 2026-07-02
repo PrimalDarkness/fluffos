@@ -2,10 +2,16 @@
 /*
  * lex.l — Flex scanner for the LPC lexer.
  *
- * Phase 3: whitespace, comments, and operators/punctuation are matched by
- * Flex's DFA. Numeric/string/char literals, identifiers, heredocs, pragmas,
- * '(' compound tokens, '$' function-pointer params, and EOF/include-stack
- * handling are still deferred to the hand-written yylex_inner() in lex.cc.
+ * Whitespace, comments, operators/punctuation, numeric literals, and
+ * identifiers are matched natively by Flex's DFA. String/char literals,
+ * function-pointer $N params, '(' compound tokens, '#pragma'/'#line'
+ * directives, heredocs, and EOF/include-stack popping are triggered by
+ * explicit Flex rules but still call into standalone parse*() helpers in
+ * lex.cc, which keep their original hand-written, raw-`outp`-reading
+ * algorithms unchanged (scratchpad string allocation, UTF-8/unicode
+ * escapes, the ring-buffer include stack, etc. were not worth the risk of
+ * a full rewrite into native Flex start-condition rules). Only genuinely
+ * invalid input reaches the catch-all `.` rule at the bottom.
  *
  * Include order: grammar_rules.h MUST come before grammar.autogen.h
  * because grammar.autogen.h references decl_t / func_block_t from it.
@@ -15,14 +21,19 @@
  * total number of bytes ever handed to Flex -- which can run ahead of
  * the position of the token Flex just matched, since Flex may fetch
  * bytes in bulk and/or peek one extra lookahead character before
- * settling on the longest match. Whenever a rule hands control back to
- * the legacy, raw-outp-reading scanner (yylex_inner(), skip_comment()),
- * we must rewind `outp` by exactly that unread remainder -- computed via
+ * settling on the longest match. Whenever a rule hands control to one of
+ * the raw-`outp`-reading parse*() helpers (or skip_comment()), it must
+ * first rewind `outp` by exactly that unread remainder -- computed via
  * YY_PENDING_LOOKAHEAD() from Flex's own buffer bookkeeping -- and flush
- * Flex's buffer so the next top-level yylex() call re-reads fresh from
- * the corrected `outp` position. Without this, characters already
- * buffered-but-unconsumed by Flex would be silently skipped by the
- * legacy scanner.
+ * Flex's buffer so the next top-level yylex() call re-reads fresh from the
+ * corrected `outp` position. Without this, characters already
+ * buffered-but-unconsumed by Flex would be silently skipped by the helper.
+ *
+ * A handful of these helpers (parseDirective(), parseHeredoc() on its
+ * error paths, parseEofOrIncludePop() on include-stack pop) call `yylex()`
+ * recursively themselves once they're done, to resume top-level scanning.
+ * For those, the flush must happen BEFORE calling the helper, not after --
+ * the recursive yylex() call needs Flex's buffer already reset.
  */
 #include "base/std.h"
 
@@ -35,9 +46,6 @@
 #include "compiler/internal/grammar_rules.h"
 #include "compiler/internal/grammar.autogen.h"
 #include "efuns.autogen.h"
-
-// Hand-written scanner (phases 3-5 shim); declared in lex.h
-int yylex_inner();
 
 // Strip '_' digit-group separators from a matched numeric token before
 // handing it to strtoll/strtod (the Flex patterns below only allow '_'
@@ -62,14 +70,6 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 #define YY_PENDING_LOOKAHEAD() \
     ((yy_n_chars) - (int)((yy_c_buf_p) - YY_CURRENT_BUFFER_LVALUE->yy_ch_buf))
 
-// Hand off the character(s) just matched (plus any pending lookahead) to
-// the legacy scanner, which will re-read them itself from `outp`.
-#define DEFER_TO_LEGACY_SCANNER() \
-    do { \
-        outp -= yyleng + YY_PENDING_LOOKAHEAD(); \
-        YY_FLUSH_BUFFER; \
-        return yylex_inner(); \
-    } while (0)
 %}
 
 %option noyywrap nounput noinput nodefault
@@ -155,6 +155,41 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
           return result;
         }
 
+"("     {
+          // parseOpenParen() looks ahead for "({" "([" "(:" straight from
+          // `outp` to disambiguate from a plain '('.
+          outp -= YY_PENDING_LOOKAHEAD();
+          int result = parseOpenParen();
+          YY_FLUSH_BUFFER;
+          return result;
+        }
+
+^"#"    {
+          // Anchored to the start of a line -- replaces the hand-written
+          // scanner's `*(outp - 2) == '\n'` check. A '#' NOT at the start
+          // of a line simply won't match this rule and falls through to
+          // the catch-all below, which reports it as illegal (matching the
+          // original's `else { goto badlex; }`).
+          //
+          // Unlike the other lex.l-triggered helpers, parseDirective()
+          // itself calls yylex() recursively once it's done consuming the
+          // directive line (to resume scanning for the next real token),
+          // so the flush must happen BEFORE calling it, not after -- that
+          // recursive yylex() call needs Flex's buffer already reset.
+          outp -= YY_PENDING_LOOKAHEAD();
+          YY_FLUSH_BUFFER;
+          return parseDirective();
+        }
+
+"@"     {
+          // parseHeredoc() reads the terminator and body straight from
+          // `outp`. Like parseDirective(), its error paths call yylex()
+          // recursively, so flush before calling it, not after.
+          outp -= YY_PENDING_LOOKAHEAD();
+          YY_FLUSH_BUFFER;
+          return parseHeredoc();
+        }
+
 "++"    { return L_INC; }
 "+="    { yylval.number = F_ADD_EQ; return L_ASSIGN; }
 "+"     { return '+'; }
@@ -226,10 +261,17 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
           // bookkeeping doesn't carry its usual "pending lookahead"
           // meaning at EOF, so don't apply the general rewind formula --
           // `outp` is already correctly positioned at the LEX_EOF sentinel.
+          // parseEofOrIncludePop() may call yylex() recursively (on the
+          // include-stack-pop path), so flush before calling, not after.
           YY_FLUSH_BUFFER;
-          return yylex_inner();
+          return parseEofOrIncludePop();
         }
 
-.       { DEFER_TO_LEGACY_SCANNER(); }
+.       {
+          // Nothing above matched: genuinely invalid input. No outp
+          // rewind/flush needed -- lpc_lex_badlex() only inspects the
+          // character value, it doesn't touch outp or Flex's buffer.
+          return lpc_lex_badlex(static_cast<unsigned char>(yytext[0]));
+        }
 
 %%

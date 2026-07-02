@@ -54,8 +54,8 @@ AFTER (Phase 6):
 | 2 | `test_lexer.cc` token-level unit test harness | `test_lexer.cc` (new), `tests/CMakeLists.txt` | ✅ done (121 tests) |
 | 3 | Operators, punctuation, whitespace, comments → Flex | `lex.l`, `lex.cc` | ✅ done |
 | 4 | Numeric literals, identifiers → Flex natively; string/char literals/`$N` params → Flex-triggered but algorithm untouched (`lex_string.cc` extraction NOT done, see Phase 4 deviation notes) | `lex.l`, `lex.cc` | ✅ done (245 tests) |
-| 5 | `YY_INPUT` (already wired in Phase 3, ahead of schedule), heredocs, `#pragma`/`#line`, EOF/include-stack → Flex | `lex.l`, `lex.cc` | ⏳ not started |
-| 6 | Delete `lex.cc`, extract `lex_helpers.cc`, commit fallback | `lex.cc` (delete), `lex_helpers.cc/h` (new) | ⏳ not started |
+| 5 | `YY_INPUT` (already wired in Phase 3, ahead of schedule), `'('`, heredocs, `#pragma`/`#line`, EOF/include-stack → Flex-triggered; `yylex_inner()` and its dispatch loop deleted entirely | `lex.l`, `lex.cc` | ✅ done (245 tests) |
+| 6 | Split `lex.cc` into `lex_helpers.cc`/`lex_string.cc`, sanitizer-clean build, Flex-absent fallback test — `lex.cc` itself no longer needs deleting, it's already just standalone helper functions with no dispatch loop | `lex.cc`, `lex_helpers.cc/h` (new), `lex_string.cc/h` (new) | ⏳ not started |
 
 > `YY_INPUT` and the buffer-synchronization machinery (`DEFER_TO_LEGACY_SCANNER`,
 > `YY_PENDING_LOOKAHEAD`, the `>=` vs `==` refill-boundary fix) were pulled
@@ -748,13 +748,83 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 > trailing dot like `1.` that must NOT fire when followed by another `.`.
 > Regression test: `LexerTest.Range_NotConfusedWithTrailingDotFloat`.
 
-### Phase 5
-- [ ] Add large-file ring-buffer refill stress test to `test_lexer.cc`
-- [ ] Add `SC_HEREDOC_TEXT` / `SC_HEREDOC_ARRAY` start-conditions to `lex.l`
-- [ ] Add `#pragma` / `#line` rules to `lex.l`
-- [ ] Add `<<EOF>>` include-stack rule; extract `lpc_pop_include_state()`
-- [ ] Remove catch-all rule from `lex.l`; remove `yylex_inner()` from `lex.cc`
-- [ ] Verify: all test suites pass; no regressions
+### Phase 5 — COMPLETE
+- [x] Add large-file ring-buffer refill stress test to `test_lexer.cc`
+  (done ahead of schedule in Phase 2 — `LexerTest.LargeFile_RingBufferRefill`)
+- [x] Add heredoc rule to `lex.l` — done as an explicit `"@"` rule calling
+  extracted `parseHeredoc()` (handles both `@TERM ... TERM` text blocks and
+  `@@TERM ... TERM` array blocks; original `get_terminator()`/
+  `get_array_block()`/`get_text_block()` logic kept verbatim, same
+  Flex-triggered/legacy-algorithm shape as strings/chars — no `SC_HEREDOC_*`
+  start-conditions needed)
+- [x] Add `#pragma` / `#line` rules to `lex.l` — done as `^"#"` (beginning-of-line
+  anchor, replacing the hand-written `*(outp-2)=='\n'` check) calling extracted
+  `parseDirective()`, which still runs the original pragma/line parsing verbatim
+  and ends with `return yylex();` to resume the top-level scanner
+- [x] Add `<<EOF>>` include-stack rule — extracted into `parseEofOrIncludePop()`
+  (both the include-stack-pop branch and the genuine-EOF `-1` branch)
+- [x] Also migrated (ahead of schedule, at user's request to "finish off the
+  yylex_inner main loop first"): `'('` compound-token lookahead (`({`, `([`,
+  `(:`) extracted into `parseOpenParen()`, wired via an explicit `"("` Flex
+  rule. This was explicitly called out in Phase 3 as staying in
+  `yylex_inner()` "for now" — it didn't need to stay forever, it just needed
+  `lpc_lex_resolve_identifier()` to exist first (Phase 4) so its `(: name`
+  branch had something to call instead of `goto parse_identifier`.
+- [x] Remove catch-all rule from `lex.l`; remove `yylex_inner()` from `lex.cc`
+  — DONE. Once `'@'` and `LEX_EOF` were extracted, `yylex_inner()`'s switch
+  had nothing left but `default: return lpc_lex_badlex(c);`, i.e. the
+  function had degenerated to "read one char, report it as illegal" — so it
+  was deleted outright. The catch-all `.` rule now calls
+  `lpc_lex_badlex(yytext[0])` directly (no rewind/flush needed — that
+  function only inspects the character value, it never touches `outp`).
+  `<<EOF>>` now calls `parseEofOrIncludePop()` directly instead of
+  `yylex_inner()`. `lex.cc` shrank from ~2840 to 2541 lines; every remaining
+  function in it (`parseOpenParen`, `parseDirective`, `parseHeredoc`,
+  `parseStringLiteral`, `parseCharLiteral`, `parseFunctionPointerParam`,
+  `parseEofOrIncludePop`, `lpc_lex_badlex`, `skip_comment`,
+  `lpc_lex_newline`, `lpc_lex_resolve_identifier`) is a standalone helper
+  called directly from an explicit `lex.l` rule — there is no more
+  switch-based dispatch loop anywhere in the lexer.
+- [x] Verify: 245/245 gtest cases + full mudlib `-ftest` boot pass after
+  *each* migration step (`'('`, `'#'`, `'@'`, `LEX_EOF`/`yylex_inner()`
+  removal), individually, before moving to the next.
+
+> **Phase 5 finished well ahead of the original plan's shape.** The
+> original sketch had Phase 5 adding `SC_HEREDOC_*` start-conditions and a
+> `lpc_pop_include_state()` extraction, then still leaving `yylex_inner()`
+> itself for Phase 6 to delete. In practice, once Phase 4 built the
+> "Flex-triggered rule calling a standalone legacy-algorithm function"
+> pattern (proven safe on strings/chars) and Phase 3 built the buffer-sync
+> primitives (`YY_PENDING_LOOKAHEAD`, flush-before-vs-after-ordering), every
+> remaining `yylex_inner()` case turned out to fit the *same* pattern with
+> no new machinery needed — including `'('`, which Phase 3 explicitly
+> planned to leave behind permanently. Once every case had its own explicit
+> Flex trigger, `yylex_inner()`'s dispatch loop had nothing left to
+> dispatch, so removing it was the natural conclusion rather than a
+> separate Phase 6 task. Phase 6 is now solely about the remaining
+> file-organization goals (splitting `lex.cc` into `lex_helpers.cc`/
+> `lex_string.cc`, sanitizer-clean build, Flex-absent fallback test) — see
+> below for what's genuinely left.
+
+> **Sequencing bug found and fixed while wiring up `'#'`:** unlike every
+> other lex.l-triggered helper (`skip_comment`, `parseStringLiteral`,
+> `parseCharLiteral`, `parseFunctionPointerParam`, `parseOpenParen`),
+> `parseDirective()` itself calls `yylex()` *recursively* at the end (to
+> resume top-level scanning once the directive line is consumed — same
+> reason the `LEX_EOF` include-pop branch and the old `case '#':` both did
+> `return yylex();` after Phase 3). The established rule shape
+> (`outp -= YY_PENDING_LOOKAHEAD(); int result = fn(); YY_FLUSH_BUFFER;
+> return result;`) flushes *after* calling the helper — fine when the
+> helper doesn't touch Flex, wrong here, because `parseDirective()`'s
+> internal `yylex()` call needs the buffer already flushed. Symptom before
+> the fix: `SetUpTestSuite()` failed loading `/single/simul_efun` with
+> `/tests.h line 0: syntax error, unexpected L_IDENTIFIER` — a `#line`
+> marker was processed, but the token immediately after it came out
+> corrupted because it was scanned against Flex's stale buffer state. Fix:
+> flush *before* calling `parseDirective()`, then `return parseDirective();`
+> directly (no separate `result` variable). Any future helper that itself
+> calls back into `yylex()`/Flex must use this flush-before, not
+> flush-after, ordering.
 
 ### Phase 6
 - [ ] Delete `compiler/internal/lex.cc`

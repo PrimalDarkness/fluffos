@@ -1115,302 +1115,252 @@ int lpc_lex_resolve_identifier() {
   return L_IDENTIFIER;
 }
 
+// Called from lex.l's "(" rule. The '(' itself was already consumed by the
+// caller; this looks ahead (skipping whitespace unless the WOMBLES config
+// is set) to disambiguate plain '(' from the array/mapping/function-pointer
+// opener forms "({", "([", "(:". Reads directly from `outp`.
+int parseOpenParen() {
+  char *yyp = outp;
+  unsigned char c;
+  if (CONFIG_INT(__RC_WOMBLES__)) {
+    c = *yyp++;
+  } else {
+    while (isspace(c = *yyp++)) {
+      if (c == '\n') {
+        current_line++;
+        if (yyp == last_nl + 1) {
+          outp = yyp;
+          refill_buffer();
+          yyp = outp;
+        }
+      }
+    }
+  }
+  switch (c) {
+    case '{': {
+      outp = yyp;
+      return L_ARRAY_OPEN;
+    }
+    case '[': {
+      outp = yyp;
+      return L_MAPPING_OPEN;
+    }
+    case ':': {
+      if ((c = *yyp++) == ':') {
+        outp = yyp -= 2;
+        return '(';
+      } else {
+        while (isspace(c)) {
+          if (c == '\n') {
+            if (yyp == last_nl + 1) {
+              outp = yyp;
+              refill_buffer();
+              yyp = outp;
+            }
+            current_line++;
+          }
+          c = *yyp++;
+        }
+
+        outp = yyp;
+
+        if (isalpha(c) || c == '_') {
+          function_flag = 1;
+          yyp = yytext;
+          *yyp++ = c;
+          for (;;) {
+            c = *outp++;
+            if (!isalnum(c) && (c != '_')) {
+              break;
+            }
+            SAVEC;
+          }
+          *yyp = 0;
+          outp--;
+          return lpc_lex_resolve_identifier();
+        }
+
+        outp--;
+        push_function_context();
+        return L_FUNCTION_OPEN;
+      }
+    }
+    default: {
+      outp = yyp - 1;
+      return '(';
+    }
+  }
+}
+
+// Called from lex.l's "#" rule (via a beginning-of-line anchor: the
+// original hand-written check that '#' is preceded by '\n' is subsumed by
+// Flex's own "^" line-start tracking). Handles "#pragma ..." and
+// "#line N [\"file\"]" directives (the only '#' directives the
+// preprocessor doesn't already consume/expand -- the latter is what the
+// preprocessor itself emits when substituting #include'd content, to keep
+// current_line/current_file accurate). Always consumes through the end of
+// the directive line and resumes Flex's top-level scanner for the next
+// real token, since '\n'/whitespace/comments are Flex-only now.
+int parseDirective() {
+  char c;
+  while (is_wspace(c = *outp++)) {
+    ;
+  }
+  char *yyp = yytext;
+  while (c != '\n' && c != LEX_EOF && !isspace(c)) {
+    SAVEC;
+    c = *outp++;
+  }
+  *yyp = '\0';
+  if (yyp > yytext && *(yyp - 1) == '\r') {
+    *(yyp - 1) = '\0';
+  }
+
+  if (strcmp(yytext, "pragma") == 0) {
+    char *sp = outp;
+    while (c != '\n' && c != LEX_EOF) {
+      c = *outp++;
+    }
+    char *end = outp - 1;
+    if (*end == '\n') {
+      *end = '\0';
+    }
+    if (end > sp && *(end - 1) == '\r') {
+      *(end - 1) = '\0';
+    }
+    handle_pragma(sp);
+    if (c == '\n') {
+      *end = '\n';
+    }
+  } else if (strcmp(yytext, "line") == 0 || (yytext[0] != '\0' && isdigit((unsigned char)yytext[0]))) {
+    char *p = yytext;
+    if (strcmp(yytext, "line") == 0) {
+      while (is_wspace(c = *outp++)) {
+        ;
+      }
+      yyp = yytext;
+      while (c != '\n' && c != LEX_EOF && !isspace(c)) {
+        SAVEC;
+        c = *outp++;
+      }
+      *yyp = '\0';
+      p = yytext;
+    }
+    if (p[0] != '\0' && isdigit((unsigned char)p[0])) {
+      int line_num = atoi(p);
+      current_line = line_num - 1;
+
+      // Parse optional filename
+      while (is_wspace(c) && c != '\n' && c != LEX_EOF) {
+        c = *outp++;
+      }
+      if (c == '"') {
+        yyp = yytext;
+        c = *outp++;
+        while (c != '"' && c != '\n' && c != LEX_EOF) {
+          SAVEC;
+          c = *outp++;
+        }
+        *yyp = '\0';
+        if (c == '"') {
+          c = *outp++;
+        }
+        if (current_file) {
+          free_string(const_cast<char *>(current_file));
+        }
+        current_file = make_shared_string(yytext);
+        current_file_id = add_program_file(yytext, 0);
+      }
+    }
+  }
+  // Skip the rest of the line
+  while (c != '\n' && c != LEX_EOF) {
+    c = *outp++;
+  }
+  if (c == LEX_EOF) {
+    *--outp = LEX_EOF;
+  } else {
+    *--outp = '\n';
+  }
+  return yylex();
+}
+
+// Called from lex.l's "@" rule. Handles both heredoc forms: "@TERM ... TERM"
+// (a plain string, via get_text_block()) and "@@TERM ... TERM" (an array of
+// lines, via get_array_block() -- Robocoder's "@@" block, which lands on a
+// literal "({" for historical reasons). On a recoverable error (illegal
+// terminator, bad UTF-8, oversized block), lexerror() just logs and
+// returns (it doesn't longjmp the way the runtime error() does), so those
+// paths must resume the top-level scanner via `return yylex()` rather than
+// `break`ing a switch that no longer exists here.
+int parseHeredoc() {
+  static char terminator[MAXLINE + 5];
+  int rc;
+  int tmp;
+
+  if ((tmp = *outp++) != '@') {
+    /* check for Robocoder's @@ block */
+    outp--;
+  }
+  if (!get_terminator(terminator)) {
+    lexerror("Illegal terminator");
+    return yylex();
+  }
+  if (tmp == '@') {
+    rc = get_array_block(terminator);
+
+    if (rc > 0) {
+      /* outp is pointing at "({" for histortical reasons */
+      outp += 2;
+      return L_ARRAY_OPEN;
+    } else if (rc == -1) {
+      lexerror("End of file in array block");
+      return YYEOF;
+    } else { /* if rc == -2 */
+      lexerror("Array block exceeded maximum length");
+      return YYerror;
+    }
+  } else {
+    rc = get_text_block(terminator);
+
+    if (rc > 0) {
+      int n;
+
+      auto *p = outp;
+      if (!u8_validate(&p)) {
+        lexerror("Bad UTF-8 string in string block");
+        outp = p;
+        return yylex();
+      }
+      /*
+       * make string token and clean up
+       */
+      yylval.string = scratch_copy_string(outp);
+
+      n = strlen(outp) + 1;
+      outp += n;
+
+      return L_STRING;
+    } else if (rc == -1) {
+      lexerror("End of file in text block");
+      return YYEOF;
+    } else { /* if (rc == -2) */
+      lexerror("Text block exceeded maximum length");
+      return yylex();
+    }
+  }
+}
+
 /* To halt execution when a #breakpoint line is encountered, set a breakpoint
    at this function */
 static void lex_breakpoint() {}
 
-// Hand-written implementation; called by lex.l catch-all during migration.
-// Remove when Phase 5 (yylex_inner catch-all deleted) is complete.
-int yylex_inner() {
-  static char partial[MAXLINE + 5]; /* extra 5 for safety buffer */
-  static char terminator[MAXLINE + 5];
-  char *partp;
-
-  char *yyp;
-  unsigned char c;
-
-  yytext[0] = 0;
-
-  partp = partial;
-  partial[0] = 0;
-
-  for (;;) {
-    //    if (lex_fatal) {
-    //      return -1;
-    //    }
-    switch (c = *outp++) {
-      case LEX_EOF:
-        if (inctop) {
-          incstate_t *p;
-
-          p = inctop;
-          current_stream->close();
-          save_file_info(current_file_id, current_line - current_line_saved);
-          current_line_saved = p->line - 1;
-          /* add the lines from this file, and readjust to be relative
-             to the file we're returning to */
-          current_line_base += current_line - current_line_saved;
-          free_string(current_file);
-          nexpands = 0;
-          if (outp >= cur_lbuf->buf_end) {
-            linked_buf_t *prev_lbuf;
-            if ((prev_lbuf = cur_lbuf->prev)) {
-              FREE(cur_lbuf);
-              cur_lbuf = prev_lbuf;
-            }
-          }
-
-          current_file = p->file;
-          current_file_id = p->file_id;
-          current_line = p->line;
-
-          current_stream.reset(p->stream);
-          p->stream = nullptr;
-          last_nl = p->last_nl;
-          outp = p->outp;
-          inctop = p->next;
-          incnum--;
-          FREE((char *)p);
-          outp[-1] = '\n';
-          if (outp == last_nl + 1) {
-            refill_buffer();
-          }
-          // The character right before `outp` was just rewritten to '\n' so
-          // the caller's file resumes on its own line boundary. Whitespace
-          // and comments are Flex-only now (Phase 3), so re-enter Flex's
-          // top-level scanner rather than looping in this switch, which no
-          // longer has a case for '\n'.
-          return yylex();
-        }
-
-        outp--;
-        return -1;
-      // Whitespace, comments, operators, and single-char punctuation are
-      // matched directly by Flex rules in lex.l (Phase 3). Only tokens
-      // that still require multi-character lookahead / side state
-      // ('(' compound tokens, '$' function-pointer params, '#' pragma/line,
-      // literals, and identifiers) remain here.
-      case '(':
-        yyp = outp;
-        if (CONFIG_INT(__RC_WOMBLES__)) {
-          c = *yyp++;
-        } else {
-          while (isspace(c = *yyp++)) {
-            if (c == '\n') {
-              current_line++;
-              if (yyp == last_nl + 1) {
-                outp = yyp;
-                refill_buffer();
-                yyp = outp;
-              }
-            }
-          }
-        }
-        switch (c) {
-          case '{': {
-            outp = yyp;
-            return L_ARRAY_OPEN;
-          }
-          case '[': {
-            outp = yyp;
-            return L_MAPPING_OPEN;
-          }
-          case ':': {
-            if ((c = *yyp++) == ':') {
-              outp = yyp -= 2;
-              return '(';
-            } else {
-              while (isspace(c)) {
-                if (c == '\n') {
-                  if (yyp == last_nl + 1) {
-                    outp = yyp;
-                    refill_buffer();
-                    yyp = outp;
-                  }
-                  current_line++;
-                }
-                c = *yyp++;
-              }
-
-              outp = yyp;
-
-              if (isalpha(c) || c == '_') {
-                function_flag = 1;
-                yyp = yytext;
-                *yyp++ = c;
-                for (;;) {
-                  c = *outp++;
-                  if (!isalnum(c) && (c != '_')) {
-                    break;
-                  }
-                  SAVEC;
-                }
-                *yyp = 0;
-                outp--;
-                return lpc_lex_resolve_identifier();
-              }
-
-              outp--;
-              push_function_context();
-              return L_FUNCTION_OPEN;
-            }
-          }
-          default: {
-            outp = yyp - 1;
-            return '(';
-          }
-        }
-      case '#':
-        if (*(outp - 2) == '\n') {
-          char c;
-          while (is_wspace(c = *outp++)) {
-            ;
-          }
-          yyp = yytext;
-          while (c != '\n' && c != LEX_EOF && !isspace(c)) {
-            SAVEC;
-            c = *outp++;
-          }
-          *yyp = '\0';
-          if (yyp > yytext && *(yyp - 1) == '\r') {
-            *(yyp - 1) = '\0';
-          }
-
-          if (strcmp(yytext, "pragma") == 0) {
-            char *sp = outp;
-            while (c != '\n' && c != LEX_EOF) {
-              c = *outp++;
-            }
-            char *end = outp - 1;
-            if (*end == '\n') {
-              *end = '\0';
-            }
-            if (end > sp && *(end - 1) == '\r') {
-              *(end - 1) = '\0';
-            }
-            handle_pragma(sp);
-            if (c == '\n') {
-              *end = '\n';
-            }
-          } else if (strcmp(yytext, "line") == 0 || (yytext[0] != '\0' && isdigit((unsigned char)yytext[0]))) {
-            char *p = yytext;
-            if (strcmp(yytext, "line") == 0) {
-              while (is_wspace(c = *outp++)) {
-                ;
-              }
-              yyp = yytext;
-              while (c != '\n' && c != LEX_EOF && !isspace(c)) {
-                SAVEC;
-                c = *outp++;
-              }
-              *yyp = '\0';
-              p = yytext;
-            }
-            if (p[0] != '\0' && isdigit((unsigned char)p[0])) {
-              int line_num = atoi(p);
-              current_line = line_num - 1;
-
-              // Parse optional filename
-              while (is_wspace(c) && c != '\n' && c != LEX_EOF) {
-                c = *outp++;
-              }
-              if (c == '"') {
-                yyp = yytext;
-                c = *outp++;
-                while (c != '"' && c != '\n' && c != LEX_EOF) {
-                  SAVEC;
-                  c = *outp++;
-                }
-                *yyp = '\0';
-                if (c == '"') {
-                  c = *outp++;
-                }
-                if (current_file) {
-                  free_string(const_cast<char *>(current_file));
-                }
-                current_file = make_shared_string(yytext);
-                current_file_id = add_program_file(yytext, 0);
-              }
-            }
-          }
-          // Skip the rest of the line
-          while (c != '\n' && c != LEX_EOF) {
-            c = *outp++;
-          }
-          if (c == LEX_EOF) {
-            *--outp = LEX_EOF;
-          } else {
-            *--outp = '\n';
-          }
-          // `outp` was just rewound onto the line's terminator ('\n' or
-          // LEX_EOF). Whitespace/comments are Flex-only now (Phase 3), so
-          // re-enter Flex's top-level scanner rather than looping in this
-          // switch, which no longer has a case for '\n'.
-          return yylex();
-        } else {
-          goto badlex;
-        }
-      case '@': {
-        int rc;
-        int tmp;
-
-        if ((tmp = *outp++) != '@') {
-          /* check for Robocoder's @@ block */
-          outp--;
-        }
-        if (!get_terminator(terminator)) {
-          lexerror("Illegal terminator");
-          break;
-        }
-        if (tmp == '@') {
-          rc = get_array_block(terminator);
-
-          if (rc > 0) {
-            /* outp is pointing at "({" for histortical reasons */
-            outp += 2;
-            return L_ARRAY_OPEN;
-          } else if (rc == -1) {
-            lexerror("End of file in array block");
-            return YYEOF;
-          } else { /* if rc == -2 */
-            lexerror("Array block exceeded maximum length");
-            return YYerror;
-          }
-        } else {
-          rc = get_text_block(terminator);
-
-          if (rc > 0) {
-            int n;
-
-            auto *p = outp;
-            if (!u8_validate(&p)) {
-              lexerror("Bad UTF-8 string in string block");
-              outp = p;
-              break;
-            }
-            /*
-             * make string token and clean up
-             */
-            yylval.string = scratch_copy_string(outp);
-
-            n = strlen(outp) + 1;
-            outp += n;
-
-            return L_STRING;
-          } else if (rc == -1) {
-            lexerror("End of file in text block");
-            return YYEOF;
-          } else { /* if (rc == -2) */
-            lexerror("Text block exceeded maximum length");
-            break;
-          }
-        }
-      } break;
-      default:
-        goto badlex;
-    }
-  }
-badlex: {
+// Shared "illegal character" fallback: reports (in DEBUG builds) and
+// returns the same placeholder token the original inline `badlex:` label
+// did. Called both from yylex_inner()'s remaining catch-all default case
+// and from lex.l-triggered helpers whose own lookahead determined the
+// input isn't well-formed (e.g. a '#' not at the start of a line).
+int lpc_lex_badlex(unsigned char c) {
 #ifdef DEBUG
   char buff[100];
 
@@ -1420,6 +1370,54 @@ badlex: {
 #endif
   return ' ';
 }
+
+// Called from lex.l's <<EOF>> rule. If we're inside an #include, pops the
+// include stack and resumes scanning the including file (whitespace is
+// Flex-only now, so this re-enters Flex's top-level scanner rather than
+// looping internally the way the original switch-based version did).
+// Otherwise this is genuine end of the top-level file: rewinds `outp` back
+// onto the sentinel (matching the original's `outp--`) and returns -1.
+int parseEofOrIncludePop() {
+  if (inctop) {
+    incstate_t *p;
+
+    p = inctop;
+    current_stream->close();
+    save_file_info(current_file_id, current_line - current_line_saved);
+    current_line_saved = p->line - 1;
+    /* add the lines from this file, and readjust to be relative
+       to the file we're returning to */
+    current_line_base += current_line - current_line_saved;
+    free_string(current_file);
+    nexpands = 0;
+    if (outp >= cur_lbuf->buf_end) {
+      linked_buf_t *prev_lbuf;
+      if ((prev_lbuf = cur_lbuf->prev)) {
+        FREE(cur_lbuf);
+        cur_lbuf = prev_lbuf;
+      }
+    }
+
+    current_file = p->file;
+    current_file_id = p->file_id;
+    current_line = p->line;
+
+    current_stream.reset(p->stream);
+    p->stream = nullptr;
+    last_nl = p->last_nl;
+    outp = p->outp;
+    inctop = p->next;
+    incnum--;
+    FREE((char *)p);
+    outp[-1] = '\n';
+    if (outp == last_nl + 1) {
+      refill_buffer();
+    }
+    return yylex();
+  }
+
+  outp--;
+  return -1;
 }
 
 // Called from lex.l's "$" rule; `c` is unused (kept for signature symmetry
