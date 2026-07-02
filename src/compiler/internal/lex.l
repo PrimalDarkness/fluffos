@@ -975,6 +975,11 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 
 "??="   { yylval.number = F_NULLISH_EQ; return L_ASSIGN; }
 "??"    { return L_QUESTION_QUESTION; }
+    /* Optional chaining "?." (mapping member/bracket access, e.g. m?.key,
+     * m?.[idx]): only recognized when followed by an identifier-start char
+     * or '[', so a ternary's float branch ("cond ? .5 : x") still lexes as
+     * '?' then the ".5" float literal, not "?." followed by "5". */
+"?."/[A-Za-z_\[]  { return L_OPTIONAL_DOT; }
 "?"     { return '?'; }
 
 "!="    { return L_NE; }
@@ -985,6 +990,11 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 
 "..."   { return L_DOT_DOT_DOT; }
 ".."    { return L_RANGE; }
+    /* Optional chaining bracket form "m.?[idx]" -- the only grammar
+     * production for L_DOT_OPTIONAL requires a following '[', so no
+     * lookahead disambiguation is needed here the way "?." above needs one:
+     * a literal '?' right after '.' was already a syntax error otherwise. */
+".?"    { return L_DOT_OPTIONAL; }
 "."     { return L_DOT; }
 
 ")"     { return ')'; }

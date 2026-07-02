@@ -97,6 +97,9 @@ int yyparse(void);
 /* Member access and scope */
 %token L_ARROW L_DOT L_INHERIT L_COLON_COLON
 
+/* Optional chaining:  ?.name  ?.[idx]  .?[idx]  (mappings only) */
+%token L_OPTIONAL_DOT L_DOT_OPTIONAL
+
 /* Compound literal openers:  ({  ([  (:  (: with new-syntax */
 %token L_ARRAY_OPEN L_MAPPING_OPEN L_FUNCTION_OPEN
 %token <number> L_NEW_FUNCTION_OPEN
@@ -492,6 +495,16 @@ primary_expr:
   /* Member access */
   | primary_expr[expr_node] L_ARROW identifier   { rule_primary_expr_member_arrow(&$$, $expr_node, $identifier); }
   | primary_expr[expr_node] L_DOT   identifier   { rule_primary_expr_member_dot(&$$, $expr_node, $identifier); }
+
+  /* Optional chaining (mappings only): expr?.name, expr?.[idx], expr.?[idx].
+   * Short-circuits to 0 at runtime instead of erroring when expr isn't a
+   * mapping; see rule_primary_expr_member_optional/rule_primary_expr_index_optional. */
+  | primary_expr[expr_node] L_OPTIONAL_DOT identifier
+    { rule_primary_expr_member_optional(&$$, $expr_node, $identifier); }
+  | primary_expr[expr_node] L_OPTIONAL_DOT '[' comma_expr[idx] ']'
+    { rule_primary_expr_index_optional(&$$, $expr_node, $idx); }
+  | primary_expr[expr_node] L_DOT_OPTIONAL '[' comma_expr[idx] ']'
+    { rule_primary_expr_index_optional(&$$, $expr_node, $idx); }
 
   /* Subscript and slice indexing -- eight range forms combining forward (n)
    * and reverse-from-end (<n) endpoints, plus open-ended variants. */

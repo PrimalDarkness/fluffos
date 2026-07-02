@@ -8,7 +8,6 @@
 #include "compiler/internal/lex.h"
 #include "compiler/internal/scratchpad.h"
 #include "compiler/internal/generate.h"
-#include "include/opcodes_extra.h"
 
 // Structs used by value in rule helpers — must match grammar.y %union fields.
 typedef struct {
@@ -192,6 +191,8 @@ function_context_t *rule_dollar_open();
 void rule_primary_expr_dollar_expr(parse_node_t **result, function_context_t *saved_context, parse_node_t *expr);
 void rule_primary_expr_member_arrow(parse_node_t **result, parse_node_t *expr, char *identifier);
 void rule_primary_expr_member_dot(parse_node_t **result, parse_node_t *expr, char *identifier);
+void rule_primary_expr_member_optional(parse_node_t **result, parse_node_t *expr, char *identifier);
+void rule_primary_expr_index_optional(parse_node_t **result, parse_node_t *expr, parse_node_t *idx);
 void rule_primary_expr_range_nn(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2);
 void rule_primary_expr_range_rn(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2);
 void rule_primary_expr_range_rr(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2);

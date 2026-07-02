@@ -94,24 +94,26 @@ extern int yydebug;
     L_DOT = 295,                   /* L_DOT  */
     L_INHERIT = 296,               /* L_INHERIT  */
     L_COLON_COLON = 297,           /* L_COLON_COLON  */
-    L_ARRAY_OPEN = 298,            /* L_ARRAY_OPEN  */
-    L_MAPPING_OPEN = 299,          /* L_MAPPING_OPEN  */
-    L_FUNCTION_OPEN = 300,         /* L_FUNCTION_OPEN  */
-    L_NEW_FUNCTION_OPEN = 301,     /* L_NEW_FUNCTION_OPEN  */
-    L_SSCANF = 302,                /* L_SSCANF  */
-    L_CATCH = 303,                 /* L_CATCH  */
-    L_ARRAY = 304,                 /* L_ARRAY  */
-    L_REF = 305,                   /* L_REF  */
-    L_PARSE_COMMAND = 306,         /* L_PARSE_COMMAND  */
-    L_TIME_EXPRESSION = 307,       /* L_TIME_EXPRESSION  */
-    L_CLASS = 308,                 /* L_CLASS  */
-    L_NEW = 309,                   /* L_NEW  */
-    L_PARAMETER = 310,             /* L_PARAMETER  */
-    L_TREE = 311,                  /* L_TREE  */
-    L_PREPROCESSOR_COMMAND = 312,  /* L_PREPROCESSOR_COMMAND  */
-    LOWER_THAN_ELSE = 313,         /* LOWER_THAN_ELSE  */
-    L_EQ = 314,                    /* L_EQ  */
-    L_NE = 315                     /* L_NE  */
+    L_OPTIONAL_DOT = 298,          /* L_OPTIONAL_DOT  */
+    L_DOT_OPTIONAL = 299,          /* L_DOT_OPTIONAL  */
+    L_ARRAY_OPEN = 300,            /* L_ARRAY_OPEN  */
+    L_MAPPING_OPEN = 301,          /* L_MAPPING_OPEN  */
+    L_FUNCTION_OPEN = 302,         /* L_FUNCTION_OPEN  */
+    L_NEW_FUNCTION_OPEN = 303,     /* L_NEW_FUNCTION_OPEN  */
+    L_SSCANF = 304,                /* L_SSCANF  */
+    L_CATCH = 305,                 /* L_CATCH  */
+    L_ARRAY = 306,                 /* L_ARRAY  */
+    L_REF = 307,                   /* L_REF  */
+    L_PARSE_COMMAND = 308,         /* L_PARSE_COMMAND  */
+    L_TIME_EXPRESSION = 309,       /* L_TIME_EXPRESSION  */
+    L_CLASS = 310,                 /* L_CLASS  */
+    L_NEW = 311,                   /* L_NEW  */
+    L_PARAMETER = 312,             /* L_PARAMETER  */
+    L_TREE = 313,                  /* L_TREE  */
+    L_PREPROCESSOR_COMMAND = 314,  /* L_PREPROCESSOR_COMMAND  */
+    LOWER_THAN_ELSE = 315,         /* LOWER_THAN_ELSE  */
+    L_EQ = 316,                    /* L_EQ  */
+    L_NE = 317                     /* L_NE  */
   };
   typedef enum yytokentype yytoken_kind_t;
 #endif
@@ -120,7 +122,7 @@ extern int yydebug;
 #if ! defined YYSTYPE && ! defined YYSTYPE_IS_DECLARED
 union YYSTYPE
 {
-#line 147 "$REPO_ROOT$/src/compiler/internal/grammar.y"
+#line 150 "$REPO_ROOT$/src/compiler/internal/grammar.y"
 
   LPC_INT number;              /* integers, opcodes, type flags */
   LPC_FLOAT real;              /* floating-point literals */
@@ -145,7 +147,7 @@ union YYSTYPE
     LPC_INT saved_refs;
   } call_open;                 /* context/refs captured at the '(' of a call */
 
-#line 149 "$REPO_ROOT$/build/src/grammar.autogen.h"
+#line 151 "$REPO_ROOT$/build/src/grammar.autogen.h"
 
 };
 typedef union YYSTYPE YYSTYPE;

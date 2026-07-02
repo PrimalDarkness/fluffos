@@ -7,7 +7,6 @@
 #include "compiler/internal/scratchpad.h"
 #include "compiler/internal/generate.h"
 #include "compiler/internal/grammar_rules.h"
-#include "include/opcodes_extra.h"
 
 #include <fmt/format.h>
 
@@ -579,11 +578,14 @@ void rule_primary_expr_member_arrow(parse_node_t **result, parse_node_t *expr, c
   if (expr->type == TYPE_ANY) {
     int cmi;
     unsigned short tp;
-    if ((cmi = lookup_any_class_member(identifier, &tp)) != -1) {
+    if ((cmi = lookup_any_class_member_soft(identifier, &tp)) != -1) {
       CREATE_UNARY_OP_1(*result, F_MEMBER, tp, expr, 0);
       (*result)->l.number = cmi;
     } else {
-      CREATE_ERROR(*result);
+      /* Fall back to dynamic lookup (treat like mapping-style access). */
+      CREATE_UNARY_OP_1(*result, F_MAP_MEMBER, TYPE_ANY, expr, 0);
+      (*result)->l.number = store_prog_string(identifier);
+      (*result)->type = TYPE_ANY;
     }
   } else if (!IS_CLASS(expr->type)) {
     yyerror("Left argument of -> is not a class");
@@ -599,20 +601,50 @@ void rule_primary_expr_member_dot(parse_node_t **result, parse_node_t *expr, cha
   if (expr->type == TYPE_ANY) {
     int cmi;
     unsigned short tp;
-    if ((cmi = lookup_any_class_member(identifier, &tp)) != -1) {
+    if ((cmi = lookup_any_class_member_soft(identifier, &tp)) != -1) {
       CREATE_UNARY_OP_1(*result, F_MEMBER, tp, expr, 0);
       (*result)->l.number = cmi;
     } else {
-      CREATE_ERROR(*result);
+      /* Fall back to dynamic lookup (treat like mapping-style access). */
+      CREATE_UNARY_OP_1(*result, F_MAP_MEMBER, TYPE_ANY, expr, 0);
+      (*result)->l.number = store_prog_string(identifier);
+      (*result)->type = TYPE_ANY;
     }
-  } else if (!IS_CLASS(expr->type)) {
-    yyerror("Left argument of . is not a class");
-    CREATE_ERROR(*result);
-  } else {
+  } else if (expr->type == TYPE_MAPPING) {
+    CREATE_UNARY_OP_1(*result, F_MAP_MEMBER, TYPE_ANY, expr, 0);
+    (*result)->l.number = store_prog_string(identifier);
+    (*result)->type = TYPE_ANY;
+  } else if (IS_CLASS(expr->type)) {
     CREATE_UNARY_OP_1(*result, F_MEMBER, 0, expr, 0);
     (*result)->l.number = lookup_class_member(CLASS_IDX(expr->type), identifier, &((*result)->type));
+  } else {
+    /* Default to mapping-style lookup so dynamic mappings still work when
+     * the static type isn't known to be one (e.g. still TYPE_ANY-ish
+     * despite a concrete non-class, non-mapping declared type). */
+    CREATE_UNARY_OP_1(*result, F_MAP_MEMBER, TYPE_ANY, expr, 0);
+    (*result)->l.number = store_prog_string(identifier);
+    (*result)->type = TYPE_ANY;
   }
   scratch_free(identifier);
+}
+
+// Optional chaining member access: `expr?.name`. Mapping-only (unlike '.'/'-'>,
+// this never falls back to class-member lookup) -- if expr isn't a mapping at
+// runtime, F_MAP_MEMBER_OPTIONAL short-circuits to 0 instead of erroring.
+void rule_primary_expr_member_optional(parse_node_t **result, parse_node_t *expr, char *identifier) {
+  CREATE_UNARY_OP_1(*result, F_MAP_MEMBER_OPTIONAL, TYPE_ANY, expr, 0);
+  (*result)->l.number = store_prog_string(identifier);
+  (*result)->type = TYPE_ANY;
+  scratch_free(identifier);
+}
+
+// Optional chaining bracket index: `expr?.[idx]` or `expr.?[idx]` (both forms
+// share this rule -- see the two grammar productions in grammar.y). Like
+// rule_primary_expr_member_optional, mapping-only and short-circuits to 0
+// instead of erroring when expr isn't a mapping at runtime.
+void rule_primary_expr_index_optional(parse_node_t **result, parse_node_t *expr, parse_node_t *idx) {
+  CREATE_BINARY_OP(*result, F_MAP_INDEX_OPTIONAL, 0, idx, expr);
+  (*result)->type = TYPE_ANY;
 }
 
 void rule_primary_expr_range_nn(parse_node_t **result, parse_node_t *expr, parse_node_t *expr1, parse_node_t *expr2) {
