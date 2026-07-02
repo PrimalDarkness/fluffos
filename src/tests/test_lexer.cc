@@ -343,6 +343,22 @@ TEST_F(LexerTest, Char_OctalEscape) {
     EXPECT_EQ(t[0].number, 65);
 }
 
+TEST_F(LexerTest, Char_UnknownEscape) {
+    // \z isn't a recognized escape -- falls back to the literal char with a
+    // warning (regression test for the native SC_CHAR_BODY catch-all rule).
+    auto t = Tokenize("'\\z'\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 'z');
+}
+
+TEST_F(LexerTest, Char_QuoteEscape) {
+    auto t = Tokenize("'\\''\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, '\'');
+}
+
 // ============================================================================
 // 9. Arithmetic operators
 // ============================================================================
@@ -654,6 +670,62 @@ TEST_F(LexerTest, Expr_Comparison) {
     auto t = Tokenize("a == b\n");
     ASSERT_EQ(t.size(), 3u);
     EXPECT_EQ(t[1].kind, L_EQ);
+}
+
+// ============================================================================
+// 25. Compound '(' tokens & function pointers (Phase 6 native conversion)
+// ============================================================================
+
+TEST_F(LexerTest, Paren_ArrayOpen) {
+    auto t = Tokenize("({ 1 })\n");
+    ASSERT_FALSE(t.empty());
+    EXPECT_EQ(t[0].kind, L_ARRAY_OPEN);
+}
+
+TEST_F(LexerTest, Paren_ArrayOpen_WithWhitespace) {
+    // whitespace between '(' and '{' is allowed outside WOMBLES dialect mode
+    auto t = Tokenize("(  {\n 1 })\n");
+    ASSERT_FALSE(t.empty());
+    EXPECT_EQ(t[0].kind, L_ARRAY_OPEN);
+}
+
+TEST_F(LexerTest, Paren_MappingOpen) {
+    auto t = Tokenize("([ 1:2 ])\n");
+    ASSERT_FALSE(t.empty());
+    EXPECT_EQ(t[0].kind, L_MAPPING_OPEN);
+}
+
+TEST_F(LexerTest, Paren_ScopeOperator_NotFunctionOpen) {
+    // "(::foo" is '(' followed by the "::" scope operator, NOT a
+    // function-pointer open -- regression test for the native "(::" rule.
+    auto t = Tokenize("(::foo)\n");
+    ASSERT_GE(t.size(), 3u);
+    EXPECT_EQ(t[0].kind, '(');
+    EXPECT_EQ(t[1].kind, L_COLON_COLON);
+    EXPECT_EQ(t[2].kind, L_IDENTIFIER);
+}
+
+TEST_F(LexerTest, Paren_Bare) {
+    auto t = Tokenize("(1)\n");
+    ASSERT_GE(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, '(');
+}
+
+TEST_F(LexerTest, FunctionPointer_AnonymousOpen) {
+    auto t = Tokenize("(: $1 :)\n");
+    ASSERT_GE(t.size(), 2u);
+    EXPECT_EQ(t[0].kind, L_FUNCTION_OPEN);
+    EXPECT_EQ(t[1].kind, L_PARAMETER);
+    EXPECT_EQ(t[1].number, 0);  // $1 -> parameter index 0
+}
+
+TEST_F(LexerTest, FunctionPointer_AnonymousOpen_NoLeadingSpace) {
+    // no whitespace between "(:" and the body -- exercises the SC_FUNC_OPEN
+    // "anything else, push it back" fallback rather than the whitespace rule
+    auto t = Tokenize("(:$1:)\n");
+    ASSERT_GE(t.size(), 2u);
+    EXPECT_EQ(t[0].kind, L_FUNCTION_OPEN);
+    EXPECT_EQ(t[1].kind, L_PARAMETER);
 }
 
 // ============================================================================

@@ -55,7 +55,8 @@ AFTER (Phase 6):
 | 3 | Operators, punctuation, whitespace, comments → Flex | `lex.l`, `lex.cc` | ✅ done |
 | 4 | Numeric literals, identifiers → Flex natively; string/char literals/`$N` params → Flex-triggered but algorithm untouched (`lex_string.cc` extraction NOT done, see Phase 4 deviation notes) | `lex.l`, `lex.cc` | ✅ done (245 tests) |
 | 5 | `YY_INPUT` (already wired in Phase 3, ahead of schedule), `'('`, heredocs, `#pragma`/`#line`, EOF/include-stack → Flex-triggered; `yylex_inner()` and its dispatch loop deleted entirely | `lex.l`, `lex.cc` | ✅ done (245 tests) |
-| 6 | Split `lex.cc` into `lex_helpers.cc`/`lex_string.cc`, sanitizer-clean build, Flex-absent fallback test — `lex.cc` itself no longer needs deleting, it's already just standalone helper functions with no dispatch loop | `lex.cc`, `lex_helpers.cc/h` (new), `lex_string.cc/h` (new) | ⏳ not started |
+| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`, `lex.h` | ✅ done (254 tests) |
+| 7 | Split `lex.cc` into `lex_helpers.cc`/`lex_string.cc`, sanitizer-clean build, Flex-absent fallback test — `lex.cc` itself no longer needs deleting, it's already just standalone helper functions with no dispatch loop | `lex.cc`, `lex_helpers.cc/h` (new), `lex_string.cc/h` (new) | ⏳ not started |
 
 > `YY_INPUT` and the buffer-synchronization machinery (`DEFER_TO_LEGACY_SCANNER`,
 > `YY_PENDING_LOOKAHEAD`, the `>=` vs `==` refill-boundary fix) were pulled
@@ -539,7 +540,39 @@ After Phase 5: remove catch-all rule from `lex.l`; remove `yylex_inner()` from `
 
 ---
 
-## Phase 6 — Delete `lex.cc`, Final Cleanup
+## Phase 6 — Maximize Native Flex Scanning
+
+### Goal
+Several Phase 4/5 conversions deliberately kept their *algorithm* in a
+hand-written `lex.cc` helper and used Flex only as a *trigger* (match one
+character, rewind `outp`, call the helper, flush). That was the right
+tradeoff to get `yylex_inner()` eliminated safely and quickly, but it means
+Flex's DFA is doing less of the actual scanning than it could. This phase
+revisits each remaining trigger-and-delegate helper and asks: can this
+become genuine Flex rules (possibly using exclusive start conditions,
+`%x`) so Flex itself walks the characters, with no `outp`-touching helper
+call at all (or a much smaller one)?
+
+Not every remaining helper is a good candidate — the risk/value tradeoff
+varies a lot:
+
+| Helper | Candidate for full native conversion? | Why |
+|---|---|---|
+| `parseFunctionPointerParam()` (`$N`) | **Yes — trivial** | Pure digit accumulation, no line-counting, no ring-buffer edge cases |
+| `parseOpenParen()` (`(`, `({`, `([`, `(:`, `(::`) | **Yes** | Whitespace-skip + single-char dispatch; the `(:` tail still ends in the same `outp`-touching `lpc_lex_resolve_identifier()` call `Phase 4`'s plain-identifier rule already uses, but the *scanning* around it (whitespace skip, identifier match) becomes native |
+| `parseCharLiteral()` (`'c'`) | **Yes** | Bounded grammar (one escape or one raw byte, then a closing quote); maps cleanly onto two exclusive start conditions |
+| `parseStringLiteral()` (`"..."`) | **No, not this phase** | ~250 lines: two-phase scratchpad allocator, UTF-8 validation, unicode surrogate-pair decoding. Same conclusion as the Phase 4 deviation note — high risk, low marginal value until profiling justifies it |
+| `parseHeredoc()` (`@TERM`/`@@TERM`) | **No, not this phase** | Terminator is a *runtime* string, not a compile-time pattern; doable with a start condition plus manual `strncmp` against a stored terminator (sketched in the original Phase 5 plan), but heavier and not attempted here |
+| `parseDirective()` (`#pragma`/`#line`) | **No, not this phase** | Whole-line capture into `yytext` is easy, but the field-by-field parsing (pragma name, `#line N "file"`) currently reuses `yytext` as scratch space in ways that would need care to redo safely against Flex's own buffer; deferred |
+
+### Verification
+Same as every prior phase: `ctest --test-dir build --output-on-failure`
+plus a full mudlib `-ftest` boot, run after *each* individual conversion
+before moving to the next.
+
+---
+
+## Phase 7 — Delete `lex.cc`, Final Cleanup
 
 ### File disposition
 
@@ -826,7 +859,92 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 > calls back into `yylex()`/Flex must use this flush-before, not
 > flush-after, ordering.
 
-### Phase 6
+### Phase 6 — COMPLETE
+- [x] Convert `$N` function-pointer params to fully native Flex rules; delete `parseFunctionPointerParam()`
+- [x] Convert `'('` compound tokens (`({`, `([`, `(:`, `(::`) to native Flex rules; delete `parseOpenParen()`
+- [x] Convert char literals to native Flex start-condition rules; delete `parseCharLiteral()`
+- [x] Verify: full gtest suite (254 tests, 9 new) + mudlib `-ftest` boot pass after each conversion
+- [x] Add regression tests for previously-untested paths this phase exercises for the first time
+  (`(::`/scope-operator disambiguation, `(:`/anonymous function-pointer open, array/mapping-open
+  with embedded whitespace, unknown char escape, `\'` escape)
+
+> **Net effect:** `lex.cc` shrank from 2,541 to 2,333 lines (three more
+> hand-written helpers deleted: `parseFunctionPointerParam()`,
+> `parseOpenParen()`, `parseCharLiteral()`). `lex.l` grew from ~278 to ~473
+> lines, all of it genuine Flex rules/start-conditions doing real scanning
+> work, not trigger-and-delegate shims. `function_flag` and `lexerror()`
+> had to be promoted from file-local `static` to externally-linked (with
+> `extern` declarations added to `lex.h`) since native `lex.l` rules now
+> call them directly — previously only `lex.cc`-internal helpers needed them.
+
+> **`$N` deviation:** none of substance. Fully native, two rules
+> (`"$"[0-9]+` and bare `"$"`), zero `outp` access. The only behavior
+> difference from the original is *how* an oversized digit run is detected:
+> the original bounded the accumulation loop at `MAXLINE-5` chars one digit
+> at a time; the native rule matches the whole digit run in one DFA pass,
+> then checks `yyleng - 1 > MAXLINE - 5` after the fact. Same threshold,
+> same `lexerror("Line too long")` + abandon-token outcome, just checked
+> post-match instead of mid-accumulation.
+
+> **`'('` compound-token deviation:** whitespace between `(` and `{`/`[`/`:`
+> is matched by the regex unconditionally (regexes can't see the WOMBLES
+> runtime config flag at compile time); when WOMBLES is on *and* whitespace
+> was actually consumed, the action rejects the match with `yyless(1)` and
+> returns a bare `'('`, falling back to exactly the same token stream the
+> original's womble-mode raw-byte check would have produced. The `(::`
+> case (scope operator, not function-pointer open) collapses to a single
+> `yyless(1); return '(';` regardless of WOMBLES, since both the
+> WOMBLES-violation path and the "found a second colon" path in the
+> original converge on the same observable outcome (consume only `'('`,
+> re-scan the rest). The `(:name` named-function-pointer tail still ends in
+> the same `outp`-touching `lpc_lex_resolve_identifier()` call the original
+> used (with `function_flag=1`), wrapped in the same rewind/flush pattern
+> already established for the plain identifier rule's hypothetical
+> function-pointer path — this one function remains the only place this
+> whole conversion still touches `outp` directly, and it was already
+> documented as out of scope for a full audit (see the Phase 4 "Identifiers
+> deviation" note).
+
+> **Char literal deviation — one intentional, one accidental (fixed
+> mid-implementation):**
+> - *Intentional:* `\8` / `\9` (an octal escape with a non-octal first
+>   digit) reports `lexerror("Illegal character constant")` directly,
+>   instead of replicating the original's incidental path there (`strtoll()`
+>   consuming zero digits, then failing the *next* closing-quote check for
+>   the same underlying reason). Same user-visible error, different internal
+>   route to it — this corner is deep enough (nobody writes `'\8'`) that
+>   bug-for-bug fidelity wasn't worth chasing.
+> - *Positive side effect, not a deviation in outcome:* the original's
+>   `\<newline>` branch had a documented pre-existing bug (`if ((outp =
+>   last_nl + 1))` — assignment where a comparison was clearly intended,
+>   kept bug-for-bug through the Phase 4 extraction). That bug is physically
+>   impossible to reproduce in the native rule, because Flex's own
+>   `YY_INPUT` bridge (`lpc_lex_yy_input()`) already calls `refill_buffer()`
+>   for every byte it hands to Flex — including the two bytes matched by
+>   `"\\\n"` — so the manual `outp`/`refill_buffer()` dance this branch used
+>   to need is simply gone, not fixed-in-place.
+> - *Accidental, caught before landing:* an early draft's comment for the
+>   `[^\\]` raw-byte rule used backtick-quoted C-snippets containing literal
+>   `{ }` and an adjacent `''` — Flex's brace-matching scanner for action
+>   code apparently doesn't fully understand `//` comment content, and
+>   misparsed the comment as unbalanced code, corrupting parsing of every
+>   following rule ("unrecognized rule" errors at lines with no rule on
+>   them). Confirmed by simplifying the comment (removing the embedded
+>   braces/quotes) and rebuilding clean. **Lesson for future `.l` edits:**
+>   avoid literal `{`/`}`/`'` characters inside comments that live inside a
+>   Flex action block; prefer prose over inline code snippets there.
+> - Also worth noting: this phase caught a **process bug in verification**,
+>   not in the lexer — an earlier "clean build, tests still pass" checkpoint
+>   for this exact change was actually silently re-testing a stale binary,
+>   because the build command ran from `testsuite/` (a leftover `cd` from
+>   the previous mudlib-boot check) where `build/` doesn't exist, and the
+>   resulting CMake error didn't match the `grep -i "error:"` filter being
+>   used to scan build output. Re-verified from a `rm`-cleaned
+>   `lex.autogen.cc` and a directory-confirmed build afterward. Lesson: use
+>   absolute paths for build commands in this workflow, or `pwd`-check
+>   before trusting a filtered build result.
+
+### Phase 7
 - [ ] Delete `compiler/internal/lex.cc`
 - [ ] Create `lex_helpers.cc` / `lex_helpers.h` with moved functions
 - [ ] Remove `"compiler/internal/lex.cc"` from `src/CMakeLists.txt`

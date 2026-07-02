@@ -2,16 +2,20 @@
 /*
  * lex.l — Flex scanner for the LPC lexer.
  *
- * Whitespace, comments, operators/punctuation, numeric literals, and
- * identifiers are matched natively by Flex's DFA. String/char literals,
- * function-pointer $N params, '(' compound tokens, '#pragma'/'#line'
+ * Whitespace, comments, operators/punctuation, numeric literals,
+ * identifiers, '(' compound tokens (array/mapping/function-pointer open),
+ * function-pointer $N params, and char literals are matched natively by
+ * Flex's DFA (the last three via exclusive start conditions -- SC_FUNC_OPEN,
+ * SC_CHAR_BODY/SC_CHAR_CLOSE). String literals, '#pragma'/'#line'
  * directives, heredocs, and EOF/include-stack popping are triggered by
  * explicit Flex rules but still call into standalone parse*() helpers in
  * lex.cc, which keep their original hand-written, raw-`outp`-reading
  * algorithms unchanged (scratchpad string allocation, UTF-8/unicode
- * escapes, the ring-buffer include stack, etc. were not worth the risk of
- * a full rewrite into native Flex start-condition rules). Only genuinely
- * invalid input reaches the catch-all `.` rule at the bottom.
+ * escapes, the ring-buffer include stack, dynamic heredoc terminators, etc.
+ * were not worth the risk of a full rewrite into native Flex start-condition
+ * rules -- see plans/flex-lexer-migration.md Phase 6 for the risk/value
+ * writeup). Only genuinely invalid input reaches the catch-all `.` rule at
+ * the bottom.
  *
  * Include order: grammar_rules.h MUST come before grammar.autogen.h
  * because grammar.autogen.h references decl_t / func_block_t from it.
@@ -77,6 +81,15 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 %option 8bit
 %option array
 
+/* SC_FUNC_OPEN: after "(:" (function-pointer open), skip whitespace and
+ * decide whether this is a named function reference "(: name" or an
+ * anonymous function literal "(: expr :)". See the "(" rules below.
+ * SC_CHAR_BODY / SC_CHAR_CLOSE: character literal 'c' -- exactly one body
+ * char/escape, then a closing quote. See the "'" rule below. */
+%x SC_FUNC_OPEN
+%x SC_CHAR_BODY
+%x SC_CHAR_CLOSE
+
 %%
 
 [ \f\v\r]   { /* ignore */ }
@@ -136,32 +149,219 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
           return result;
         }
 
-"'"     {
-          // Same shape as the '"' rule above: parseCharLiteral() reads
-          // everything itself straight from `outp`.
-          outp -= YY_PENDING_LOOKAHEAD();
-          int result = parseCharLiteral('\'');
-          YY_FLUSH_BUFFER;
-          return result;
+    /* Character literals 'c': fully native via two exclusive start
+     * conditions -- SC_CHAR_BODY matches exactly one escape sequence or raw
+     * byte, SC_CHAR_CLOSE then requires the closing quote. No outp access
+     * at all: unlike strings/heredocs, a char literal's body is exactly one
+     * grammar unit, so there's no scratchpad allocator or multi-byte
+     * accumulation for Flex to sidestep. */
+"'"                     { BEGIN(SC_CHAR_BODY); }
+<SC_CHAR_BODY>"\\n"     { yylval.number = '\n'; BEGIN(SC_CHAR_CLOSE); }
+<SC_CHAR_BODY>"\\t"     { yylval.number = '\t'; BEGIN(SC_CHAR_CLOSE); }
+<SC_CHAR_BODY>"\\r"     { yylval.number = '\r'; BEGIN(SC_CHAR_CLOSE); }
+<SC_CHAR_BODY>"\\b"     { yylval.number = '\b'; BEGIN(SC_CHAR_CLOSE); }
+<SC_CHAR_BODY>"\\a"     { yylval.number = '\x07'; BEGIN(SC_CHAR_CLOSE); }
+<SC_CHAR_BODY>"\\e"     { yylval.number = '\x1b'; BEGIN(SC_CHAR_CLOSE); }
+<SC_CHAR_BODY>"\\'"     { yylval.number = '\''; BEGIN(SC_CHAR_CLOSE); }
+<SC_CHAR_BODY>"\\\""    { yylval.number = '"'; BEGIN(SC_CHAR_CLOSE); }
+<SC_CHAR_BODY>"\\\\"    { yylval.number = '\\'; BEGIN(SC_CHAR_CLOSE); }
+<SC_CHAR_BODY>"\\"[0-7]+ {
+          yylval.number = strtoll(yytext + 1, nullptr, 8);
+          if (yylval.number > 255) {
+            yywarn("Illegal character constant.");
+            yylval.number = 'x';
+          }
+          BEGIN(SC_CHAR_CLOSE);
+        }
+<SC_CHAR_BODY>"\\"[89]  {
+          // Deviation from the original hand-written scanner (documented in
+          // plans/flex-lexer-migration.md): '\8'/'\9' aren't valid octal, so
+          // the original's strtoll() there consumed zero digits and fell
+          // through to its "missing closing quote" check, reporting the
+          // same "Illegal character constant" error by a different path.
+          // Reported directly here instead of replicating that fallthrough.
+          lexerror("Illegal character constant");
+          yylval.number = 0;
+          BEGIN(SC_CHAR_CLOSE);
+        }
+<SC_CHAR_BODY>"\\x"[0-9a-fA-F]+ {
+          yylval.number = strtoll(yytext + 2, nullptr, 16);
+          if (yylval.number > 255) {
+            yywarn("Illegal character constant.");
+            yylval.number = 'x';
+          }
+          BEGIN(SC_CHAR_CLOSE);
+        }
+<SC_CHAR_BODY>"\\x"     {
+          yylval.number = 'x';
+          yywarn("\\x must be followed by a valid hex value; interpreting as 'x' instead.");
+          BEGIN(SC_CHAR_CLOSE);
+        }
+<SC_CHAR_BODY>"\\\n"    {
+          // No refill_buffer() call needed here (unlike the legacy
+          // raw-outp helpers): YY_INPUT already refills the ring buffer for
+          // every byte Flex consumes, including these two.
+          yylval.number = '\n';
+          current_line++;
+          total_lines++;
+          BEGIN(SC_CHAR_CLOSE);
+        }
+<SC_CHAR_BODY>"\\".     {
+          yywarn("Unknown \\ escape.");
+          yylval.number = static_cast<unsigned char>(yytext[1]);
+          BEGIN(SC_CHAR_CLOSE);
+        }
+    /* Matches the original's unconditional raw-byte fallback: any
+     * non-backslash byte is the body char, including a literal quote (an
+     * empty-looking char literal treats the immediate closing quote as the
+     * body, then fails the following closing-quote check) or a literal
+     * embedded newline (current_line is NOT incremented here -- only an
+     * escaped newline counts as a line break, matching upstream). */
+<SC_CHAR_BODY>[^\\]     {
+          yylval.number = static_cast<unsigned char>(yytext[0]);
+          BEGIN(SC_CHAR_CLOSE);
+        }
+<SC_CHAR_BODY><<EOF>>  {
+          lexerror("Illegal character constant");
+          yylval.number = 0;
+          BEGIN(INITIAL);
+          return L_NUMBER;
+        }
+<SC_CHAR_CLOSE>"'"     { BEGIN(INITIAL); return L_NUMBER; }
+<SC_CHAR_CLOSE><<EOF>> {
+          lexerror("Illegal character constant");
+          BEGIN(INITIAL);
+          return L_NUMBER;
+        }
+<SC_CHAR_CLOSE>.|\n    {
+          yyless(0);
+          lexerror("Illegal character constant");
+          yylval.number = 0;
+          BEGIN(INITIAL);
+          return L_NUMBER;
         }
 
+    /* $N function-pointer parameters: fully native, no outp access at all
+     * -- unlike the string/char/paren rules above, this token's grammar
+     * (an optional run of digits) has no line-counting or ring-buffer
+     * interaction, so there's nothing left for a legacy helper to do that
+     * Flex's own DFA can't do directly. */
+"$"[0-9]+ {
+          if (!current_function_context) {
+            lexerror("$var illegal outside of function pointer.");
+            return YYerror;
+          }
+          if (current_function_context->num_parameters < 0) {
+            lexerror("$var illegal inside anonymous function pointer.");
+            return YYerror;
+          }
+          if (yyleng - 1 > MAXLINE - 5) {
+            lexerror("Line too long");
+            return yylex();
+          }
+          yylval.number = atoll(yytext + 1) - 1;
+          if (yylval.number < 0) {
+            lexerror("In function parameter $num, num must be >= 1.");
+          } else if (yylval.number > 254) {
+            lexerror("only 255 parameters allowed.");
+          } else if (yylval.number >= current_function_context->num_parameters) {
+            current_function_context->num_parameters = yylval.number + 1;
+          }
+          return L_PARAMETER;
+        }
 "$"     {
-          // Same shape again: parseFunctionPointerParam() reads the
-          // parameter number (or bails back to returning a bare '$')
-          // straight from `outp`.
+          if (!current_function_context) {
+            lexerror("$var illegal outside of function pointer.");
+            return YYerror;
+          }
+          if (current_function_context->num_parameters < 0) {
+            lexerror("$var illegal inside anonymous function pointer.");
+            return YYerror;
+          }
+          return '$';
+        }
+
+    /* '(' compound tokens: "({" (array), "([" (mapping), "(:"/"(::"
+     * (function-pointer open vs. plain '(' followed by the "::" scope
+     * operator). Whitespace (but not comments) may separate '(' from the
+     * following '{'/'['/ ':' unless the WOMBLES dialect config is set, in
+     * which case they must be adjacent -- matched here regardless (regexes
+     * can't see runtime config) and rejected back to a plain '(' in the
+     * action when WOMBLES is on and whitespace was actually consumed. */
+"("[ \t\r\n\v\f]*"{" {
+          if (CONFIG_INT(__RC_WOMBLES__) && yyleng > 2) {
+            yyless(1);
+            return '(';
+          }
+          for (int i = 1; i < yyleng - 1; i++) {
+            if (yytext[i] == '\n') current_line++;
+          }
+          return L_ARRAY_OPEN;
+        }
+"("[ \t\r\n\v\f]*"[" {
+          if (CONFIG_INT(__RC_WOMBLES__) && yyleng > 2) {
+            yyless(1);
+            return '(';
+          }
+          for (int i = 1; i < yyleng - 1; i++) {
+            if (yytext[i] == '\n') current_line++;
+          }
+          return L_MAPPING_OPEN;
+        }
+"("[ \t\r\n\v\f]*"::" {
+          // '(' followed by the "::" scope operator, not a function-pointer
+          // open. Put everything but '(' back -- whitespace included -- and
+          // let "::" scan as its own L_COLON_COLON token next; Flex's own
+          // whitespace/newline rules re-tokenize any pushed-back whitespace
+          // identically to how the WOMBLES check above would have anyway.
+          yyless(1);
+          return '(';
+        }
+"("[ \t\r\n\v\f]*":" {
+          if (CONFIG_INT(__RC_WOMBLES__) && yyleng > 2) {
+            yyless(1);
+            return '(';
+          }
+          for (int i = 1; i < yyleng - 1; i++) {
+            if (yytext[i] == '\n') current_line++;
+          }
+          BEGIN(SC_FUNC_OPEN);
+        }
+"("     { return '('; }
+
+    /* Tail of "(:" -- skip further whitespace, then either a named
+     * function-pointer reference "(: name" or an anonymous function literal
+     * "(: expr :)" (anything else, pushed back for the next yylex() call). */
+<SC_FUNC_OPEN>[ \t\r\n\v\f]+ {
+          for (int i = 0; i < yyleng; i++) {
+            if (yytext[i] == '\n') current_line++;
+          }
+        }
+<SC_FUNC_OPEN>[a-zA-Z_][a-zA-Z0-9_]* {
+          // Same shape as the '"'/"'"/"(" rules above: with function_flag
+          // set, lpc_lex_resolve_identifier() reads one more byte straight
+          // from `outp` (to disambiguate "(: foo ," from "(: foo(...)"), so
+          // it needs the same pending-lookahead correction and buffer flush.
+          // (The plain identifier rule earlier in this file never needs
+          // this: function_flag is always 0 there -- see the Phase 4
+          // deviation notes in plans/flex-lexer-migration.md.)
+          BEGIN(INITIAL);
+          function_flag = 1;
           outp -= YY_PENDING_LOOKAHEAD();
-          int result = parseFunctionPointerParam('$');
+          int result = lpc_lex_resolve_identifier();
           YY_FLUSH_BUFFER;
           return result;
         }
-
-"("     {
-          // parseOpenParen() looks ahead for "({" "([" "(:" straight from
-          // `outp` to disambiguate from a plain '('.
-          outp -= YY_PENDING_LOOKAHEAD();
-          int result = parseOpenParen();
-          YY_FLUSH_BUFFER;
-          return result;
+<SC_FUNC_OPEN><<EOF>> {
+          BEGIN(INITIAL);
+          push_function_context();
+          return L_FUNCTION_OPEN;
+        }
+<SC_FUNC_OPEN>. {
+          yyless(0);
+          BEGIN(INITIAL);
+          push_function_context();
+          return L_FUNCTION_OPEN;
         }
 
 ^"#"    {

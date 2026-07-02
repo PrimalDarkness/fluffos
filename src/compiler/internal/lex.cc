@@ -240,7 +240,6 @@ typedef struct linked_buf_s {
 static linked_buf_t head_lbuf = {nullptr, TERM_START};
 static linked_buf_t *cur_lbuf;
 
-static void lexerror(const char * /*s*/);
 static void add_input(const char * /*p*/);
 static int get_terminator(char * /*terminator*/);
 static int get_array_block(char * /*term*/);
@@ -274,7 +273,9 @@ int lookup_predef(const char *name) {
 
 
 
-static void lexerror(const char *s) {
+// Non-static: called directly from lex.l's native $N and open-paren rules
+// (Phase 6), in addition to the legacy helpers still in this file.
+void lexerror(const char *s) {
   yyerror(s);
   lex_fatal++;
 }
@@ -1006,7 +1007,10 @@ static void refill_buffer() {
   }
 }
 
-static int function_flag = 0;
+// Non-static: set directly by lex.l's SC_FUNC_OPEN identifier rule (Phase 6)
+// before calling lpc_lex_resolve_identifier(), same as the legacy "(:name"
+// accumulation loop used to do.
+int function_flag = 0;
 
 void push_function_context() {
   function_context_t *fc;
@@ -1113,83 +1117,6 @@ int lpc_lex_resolve_identifier() {
   }
   yylval.string = scratch_copy(yytext);
   return L_IDENTIFIER;
-}
-
-// Called from lex.l's "(" rule. The '(' itself was already consumed by the
-// caller; this looks ahead (skipping whitespace unless the WOMBLES config
-// is set) to disambiguate plain '(' from the array/mapping/function-pointer
-// opener forms "({", "([", "(:". Reads directly from `outp`.
-int parseOpenParen() {
-  char *yyp = outp;
-  unsigned char c;
-  if (CONFIG_INT(__RC_WOMBLES__)) {
-    c = *yyp++;
-  } else {
-    while (isspace(c = *yyp++)) {
-      if (c == '\n') {
-        current_line++;
-        if (yyp == last_nl + 1) {
-          outp = yyp;
-          refill_buffer();
-          yyp = outp;
-        }
-      }
-    }
-  }
-  switch (c) {
-    case '{': {
-      outp = yyp;
-      return L_ARRAY_OPEN;
-    }
-    case '[': {
-      outp = yyp;
-      return L_MAPPING_OPEN;
-    }
-    case ':': {
-      if ((c = *yyp++) == ':') {
-        outp = yyp -= 2;
-        return '(';
-      } else {
-        while (isspace(c)) {
-          if (c == '\n') {
-            if (yyp == last_nl + 1) {
-              outp = yyp;
-              refill_buffer();
-              yyp = outp;
-            }
-            current_line++;
-          }
-          c = *yyp++;
-        }
-
-        outp = yyp;
-
-        if (isalpha(c) || c == '_') {
-          function_flag = 1;
-          yyp = yytext;
-          *yyp++ = c;
-          for (;;) {
-            c = *outp++;
-            if (!isalnum(c) && (c != '_')) {
-              break;
-            }
-            SAVEC;
-          }
-          *yyp = 0;
-          outp--;
-          return lpc_lex_resolve_identifier();
-        }
-
-        outp--;
-        push_function_context();
-        return L_FUNCTION_OPEN;
-      }
-    }
-    default: {
-      outp = yyp - 1;
-      return '(';
-    }
-  }
 }
 
 // Called from lex.l's "#" rule (via a beginning-of-line anchor: the
@@ -1418,141 +1345,6 @@ int parseEofOrIncludePop() {
 
   outp--;
   return -1;
-}
-
-// Called from lex.l's "$" rule; `c` is unused (kept for signature symmetry
-// with parseStringLiteral()/parseCharLiteral()) -- the '$' itself was
-// already consumed by the caller, and this reads the rest (or bails back to
-// returning a bare '$') directly from `outp`.
-int parseFunctionPointerParam(unsigned char c) {
-  if (!current_function_context) {
-    lexerror("$var illegal outside of function pointer.");
-    return YYerror;
-  }
-  if (current_function_context->num_parameters < 0) {
-    lexerror("$var illegal inside anonymous function pointer.");
-    return YYerror;
-  }
-  if (!isdigit(c = *outp++)) {
-    outp--;
-    return '$';
-  }
-  // Not using the SAVEC macro here: it embeds a `break` intended to bail
-  // out of the switch statement this code used to live in (abandoning this
-  // token and resuming the outer token loop). Now that this is a
-  // standalone function, the equivalent is to abandon this token and let
-  // Flex's top-level scanner pick up the next one.
-  char *yyp = yytext;
-  for (;;) {
-    if (yyp >= yytext + MAXLINE - 5) {
-      lexerror("Line too long");
-      return yylex();
-    }
-    *yyp++ = c;
-    if (!isdigit(c = *outp++)) {
-      break;
-    }
-  }
-  outp--;
-  *yyp = 0;
-  yylval.number = atoll(yytext) - 1;
-  if (yylval.number < 0) {
-    lexerror("In function parameter $num, num must be >= 1.");
-  } else if (yylval.number > 254) {
-    lexerror("only 255 parameters allowed.");
-  } else if (yylval.number >= current_function_context->num_parameters) {
-    current_function_context->num_parameters = yylval.number + 1;
-  }
-  return L_PARAMETER;
-}
-
-// Called from lex.l's "'" rule; `c` is unused (kept for signature symmetry
-// with parseStringLiteral()) -- the opening quote was already consumed by
-// the caller, and this reads the rest directly from `outp`.
-int parseCharLiteral(unsigned char c) {
-  if (*outp++ == '\\') {
-    switch (*outp++) {
-      case 'n':
-        yylval.number = '\n';
-        break;
-      case 't':
-        yylval.number = '\t';
-        break;
-      case 'r':
-        yylval.number = '\r';
-        break;
-      case 'b':
-        yylval.number = '\b';
-        break;
-      case 'a':
-        yylval.number = '\x07';
-        break;
-      case 'e':
-        yylval.number = '\x1b';
-        break;
-      case '\'':
-        yylval.number = '\'';
-        break;
-      case '"':
-        yylval.number = '"';
-        break;
-      case '\\':
-        yylval.number = '\\';
-        break;
-      case '0':
-      case '1':
-      case '2':
-      case '3':
-      case '4':
-      case '5':
-      case '6':
-      case '7':
-      case '8':
-      case '9':
-        outp--;
-        yylval.number = strtoll(outp, &outp, 8);
-        if (yylval.number > 255) {
-          yywarn("Illegal character constant.");
-          yylval.number = 'x';
-        }
-        break;
-      case 'x':
-        if (!isxdigit(static_cast<unsigned char>(*outp))) {
-          yylval.number = 'x';
-          yywarn(
-              "\\x must be followed by a valid hex value; interpreting "
-              "as 'x' instead.");
-        } else {
-          yylval.number = strtoll(outp, &outp, 16);
-          if (yylval.number > 255) {
-            yywarn("Illegal character constant.");
-            yylval.number = 'x';
-          }
-        }
-        break;
-      case '\n':
-        yylval.number = '\n';
-        current_line++;
-        total_lines++;
-        if ((outp = last_nl + 1)) {
-          refill_buffer();
-        }
-        break;
-      default:
-        yywarn("Unknown \\ escape.");
-        yylval.number = *(outp - 1);
-        break;
-    }
-  } else {
-    yylval.number = *(outp - 1);
-  }
-
-  if (*outp++ != '\'') {
-    outp--;
-    lexerror("Illegal character constant");
-    yylval.number = 0;
-  }
-  return L_NUMBER;
 }
 
 int parseStringLiteral(unsigned char c) {
