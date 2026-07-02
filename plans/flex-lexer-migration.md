@@ -923,6 +923,30 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 >   for every byte it hands to Flex — including the two bytes matched by
 >   `"\\\n"` — so the manual `outp`/`refill_buffer()` dance this branch used
 >   to need is simply gone, not fixed-in-place.
+> - **Post-Phase-6 follow-up: WOMBLES removed entirely.** The `wombles`
+>   runtime config (strict "no whitespace between `(` and `{`/`[`/`:`, or
+>   between `}`/`]`/`:` and `)`" dialect) was judged not worth keeping —
+>   default-off, low value, and it was the only thing keeping the `'('`
+>   compound-token rules above runtime-conditional. Removed from the driver
+>   entirely: `__RC_WOMBLES__` renamed to a retired `__RC_INT_30__` slot in
+>   `runtime_config.h` (never reused, per that file's own backwards-compat
+>   rule -- matches the existing `__RC_INT_1__`/`__RC_INT_18__`/`__RC_INT_22__`/
+>   `__RC_INT_23__` placeholders for prior retirements), dropped from
+>   `rc.cc`'s `INT_FLAGS[]` table, and a `scan_config_line("wombles : %d\n",
+>   tmp, K_WARN_FOUND)` line added to rc.cc's existing "obsolete config
+>   lines" block so old config files still setting `wombles` get the
+>   standard obsolete-line warning instead of silently doing nothing. The
+>   runtime `CONFIG_INT(__RC_WOMBLES__)` checks were deleted outright (not
+>   just made unconditional) from `lex.l`'s three `'('` rules, from the five
+>   `*(outp - 2) != ...` closing-delimiter checks in
+>   `grammar_rules_exprs.cc`/`grammar_rules_types.cc`, and from the
+>   `add_predefine("__WOMBLES__", ...)` call in `lexer_utils.cc`. Config
+>   docs regenerated (`python3 docs/gen_config_docs.py`); `wombles : 0`
+>   dropped from `testsuite/etc/config.test` and `src/Config.example`.
+>   Verified with a clean rebuild, 254/254 `lexer_tests` passing, and a full
+>   mudlib `-ftest` boot with no new warnings. Net effect: the `'('`
+>   compound-token rules in `lex.l` are now unconditionally native with no
+>   remaining runtime-config branch.
 > - *Accidental, caught before landing:* an early draft's comment for the
 >   `[^\\]` raw-byte rule used backtick-quoted C-snippets containing literal
 >   `{ }` and an adjacent `''` — Flex's brace-matching scanner for action

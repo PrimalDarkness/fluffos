@@ -283,26 +283,15 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 
     /* '(' compound tokens: "({" (array), "([" (mapping), "(:"/"(::"
      * (function-pointer open vs. plain '(' followed by the "::" scope
-     * operator). Whitespace (but not comments) may separate '(' from the
-     * following '{'/'['/ ':' unless the WOMBLES dialect config is set, in
-     * which case they must be adjacent -- matched here regardless (regexes
-     * can't see runtime config) and rejected back to a plain '(' in the
-     * action when WOMBLES is on and whitespace was actually consumed. */
+     * operator). Whitespace (but not comments) may freely separate '(' from
+     * the following '{'/'['/ ':'. */
 "("[ \t\r\n\v\f]*"{" {
-          if (CONFIG_INT(__RC_WOMBLES__) && yyleng > 2) {
-            yyless(1);
-            return '(';
-          }
           for (int i = 1; i < yyleng - 1; i++) {
             if (yytext[i] == '\n') current_line++;
           }
           return L_ARRAY_OPEN;
         }
 "("[ \t\r\n\v\f]*"[" {
-          if (CONFIG_INT(__RC_WOMBLES__) && yyleng > 2) {
-            yyless(1);
-            return '(';
-          }
           for (int i = 1; i < yyleng - 1; i++) {
             if (yytext[i] == '\n') current_line++;
           }
@@ -312,16 +301,11 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
           // '(' followed by the "::" scope operator, not a function-pointer
           // open. Put everything but '(' back -- whitespace included -- and
           // let "::" scan as its own L_COLON_COLON token next; Flex's own
-          // whitespace/newline rules re-tokenize any pushed-back whitespace
-          // identically to how the WOMBLES check above would have anyway.
+          // whitespace/newline rules re-tokenize any pushed-back whitespace.
           yyless(1);
           return '(';
         }
 "("[ \t\r\n\v\f]*":" {
-          if (CONFIG_INT(__RC_WOMBLES__) && yyleng > 2) {
-            yyless(1);
-            return '(';
-          }
           for (int i = 1; i < yyleng - 1; i++) {
             if (yytext[i] == '\n') current_line++;
           }

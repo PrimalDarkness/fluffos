@@ -214,9 +214,6 @@ void add_predefines() {
     if (CONFIG_INT(__RC_SANE_SORTING__)) {
         add_predefine("__SANE_SORTING__", -1, "");
     }
-    if (CONFIG_INT(__RC_WOMBLES__)) {
-        add_predefine("__WOMBLES__", -1, "");
-    }
     if (CONFIG_INT(__RC_CALL_OTHER_TYPE_CHECK__)) {
         add_predefine("__CALL_OTHER_TYPE_CHECK__", -1, "");
     }
