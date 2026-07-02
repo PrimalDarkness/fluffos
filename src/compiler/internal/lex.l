@@ -57,10 +57,13 @@
 #include <cstdlib>
 #include <string>
 
+#include <unicode/ustring.h>
+
 #include "compiler/internal/compiler.h"
 #include "compiler/internal/lex.h"
 #include "compiler/internal/grammar_rules.h"
 #include "compiler/internal/grammar.autogen.h"
+#include "compiler/internal/scratchpad.h"
 #include "efuns.autogen.h"
 
 // Strip '_' digit-group separators from a matched numeric token before
@@ -70,6 +73,34 @@ static std::string lpc_strip_underscores(const char *text, int len) {
   std::string s(text, len);
   s.erase(std::remove(s.begin(), s.end(), '_'), s.end());
   return s;
+}
+
+// Accumulator for the string literal currently being scanned by
+// SC_STRING_BODY below. Unlike the old parseStringLiteral()'s manual
+// small-scratch/yytext-spillover dance, this is just a plain growable
+// buffer -- the scratchpad allocation (scratch_copy()) happens once,
+// at the closing quote, from whatever's been collected here.
+static std::string str_accum;
+
+// Roughly matches the old MAXLINE-based "String too long" cap (that cap
+// existed because the original accumulated directly into a fixed-size
+// buffer; str_accum has no such fixed size, but an unbounded string
+// literal is still almost certainly malformed input, not something to
+// scan forever). Checked from the rules that can grow str_accum in bulk
+// (the ordinary-run and raw-newline rules); small fixed-width escapes
+// aren't checked after every single one, since the next bulk-growth match
+// will catch the overflow shortly after regardless.
+static bool lpc_lex_string_check_overflow(int *out_token) {
+  if (static_cast<int>(str_accum.size()) <= MAXLINE) return false;
+  lexerror("String too long");
+  if (!u8_validate(str_accum.c_str())) {
+    lexerror("Invalid UTF8 string");
+    *out_token = YYerror;
+  } else {
+    yylval.string = scratch_copy(str_accum.c_str());
+    *out_token = L_STRING;
+  }
+  return true;
 }
 
 // YY_INPUT: pull bytes from lex.cc's linked_buf_t ring via this bridge.
@@ -101,11 +132,17 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
  * SC_BLOCK_COMMENT: a C-style block comment. Unlike heredocs, the closing
  * delimiter is fixed (not a runtime-supplied terminator), so this is a good
  * native-Flex fit despite scanning an unbounded body. See the block-comment
- * open rule below. */
+ * open rule below.
+ * SC_STRING_BODY: a double-quoted string literal. Like block comments, the
+ * closing delimiter is fixed; unlike comments, the preprocessor does NOT
+ * strip these before the lexer sees them (it only skips over quoted text
+ * to avoid macro-expanding inside it), so this one is a genuinely reached
+ * part of the grammar. See the '"' open rule below. */
 %x SC_FUNC_OPEN
 %x SC_CHAR_BODY
 %x SC_CHAR_CLOSE
 %x SC_BLOCK_COMMENT
+%x SC_STRING_BODY
 
 %%
 
@@ -166,16 +203,151 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 
 [a-zA-Z_][a-zA-Z0-9_]* { return lpc_lex_resolve_identifier(); }
 
-\"      {
-          // parseStringLiteral() ignores its argument and reads the string
-          // body itself, character-by-character, straight from `outp` (it
-          // manages its own scratchpad allocation and UTF-8/unicode escape
-          // decoding) -- exactly like skip_comment(), so it needs the same
-          // pending-lookahead correction and buffer flush.
-          outp -= YY_PENDING_LOOKAHEAD();
-          int result = parseStringLiteral('"');
-          YY_FLUSH_BUFFER;
-          return result;
+    /* String literals: fully native via SC_STRING_BODY, no outp access.
+     * Escapes are decoded rule-by-rule into str_accum (declared above) as
+     * they're matched; the scratchpad allocation happens once, at the
+     * closing quote. See plans/flex-lexer-migration.md for the two
+     * intentional deviations from the original hand-written version (an
+     * embedded-NUL quirk on octal \8/\9, and simplified error messages on
+     * a handful of malformed \u/\U corners) and one fixed-as-a-side-effect
+     * inconsistency (\u/\U now decode the same way regardless of string
+     * length, where the original silently stopped decoding them past the
+     * first 255 bytes of a string). */
+\"      { str_accum.clear(); BEGIN(SC_STRING_BODY); }
+
+<SC_STRING_BODY>[^\\\"\n]+ {
+          str_accum.append(yytext, yyleng);
+          int tok;
+          if (lpc_lex_string_check_overflow(&tok)) { BEGIN(INITIAL); return tok; }
+        }
+<SC_STRING_BODY>\n {
+          current_line++;
+          total_lines++;
+          str_accum += '\n';
+          int tok;
+          if (lpc_lex_string_check_overflow(&tok)) { BEGIN(INITIAL); return tok; }
+        }
+<SC_STRING_BODY>"\""   {
+          BEGIN(INITIAL);
+          if (!u8_validate(str_accum.c_str())) {
+            lexerror("Invalid UTF8 codepoint in string literal");
+            return YYerror;
+          }
+          yylval.string = scratch_copy(str_accum.c_str());
+          return L_STRING;
+        }
+<SC_STRING_BODY><<EOF>> {
+          lexerror("End of file in string");
+          BEGIN(INITIAL);
+          return YYEOF;
+        }
+
+<SC_STRING_BODY>"\\\n"  { current_line++; total_lines++; }
+<SC_STRING_BODY>"\\n"   { str_accum += '\n'; }
+<SC_STRING_BODY>"\\t"   { str_accum += '\t'; }
+<SC_STRING_BODY>"\\r"   { str_accum += '\r'; }
+<SC_STRING_BODY>"\\b"   { str_accum += '\b'; }
+<SC_STRING_BODY>"\\a"   { str_accum += '\x07'; }
+<SC_STRING_BODY>"\\e"   { str_accum += '\x1b'; }
+<SC_STRING_BODY>"\\\""  { str_accum += '"'; }
+<SC_STRING_BODY>"\\\\"  { str_accum += '\\'; }
+<SC_STRING_BODY>"\\"[0-7]+ {
+          long long tmp = strtoll(yytext + 1, nullptr, 8);
+          if (tmp > 255) {
+            yywarn("Illegal character constant in string.");
+            tmp = 'x';
+          }
+          str_accum += static_cast<char>(tmp);
+        }
+    /* Deviation from the original (documented in the migration plan): '\8'
+     * and '\9' aren't valid octal digits. The original's strtoll() there
+     * consumed zero characters and left them unconsumed, which -- via a
+     * chain of implicit fallthrough -- appended a NUL byte to the string
+     * followed by a literal '8'/'9', an obscure and almost certainly
+     * unintended embedded-NUL quirk. Reported directly as an error here
+     * instead of replicating that. */
+<SC_STRING_BODY>"\\"[89]  { lexerror("Illegal octal escape in string."); }
+<SC_STRING_BODY>"\\x"[0-9a-fA-F]+ {
+          long long tmp = strtoll(yytext + 2, nullptr, 16);
+          if (tmp > 255) {
+            yywarn("Illegal character constant.");
+            tmp = 'x';
+          }
+          str_accum += static_cast<char>(tmp);
+        }
+<SC_STRING_BODY>"\\x"   {
+          str_accum += 'x';
+          yywarn("\\x must be followed by a valid hex value; interpreting as 'x' instead.");
+        }
+    /* \uXXXX\uYYYY: a UTF-16 surrogate pair, matched and decoded as one
+     * unit (the lead's second hex digit is 8-B, the trail's is C-F --
+     * exactly the D800-DBFF / DC00-DFFF ranges). Ordered before the lone
+     * "\uXXXX" rule below only for readability; Flex's longest-match rule
+     * already prefers this 12-character form over the 6-character one
+     * whenever both could apply. */
+<SC_STRING_BODY>"\\u"[dD][89abAB][0-9a-fA-F][0-9a-fA-F]"\\u"[dD][c-fC-F][0-9a-fA-F][0-9a-fA-F] {
+          UChar pair[2];
+          char lead_buf[5] = {yytext[2], yytext[3], yytext[4], yytext[5], 0};
+          char trail_buf[5] = {yytext[8], yytext[9], yytext[10], yytext[11], 0};
+          pair[0] = static_cast<UChar>(strtol(lead_buf, nullptr, 16));
+          pair[1] = static_cast<UChar>(strtol(trail_buf, nullptr, 16));
+          char utf8[4];
+          UErrorCode err = U_ZERO_ERROR;
+          int32_t written = 0;
+          u_strToUTF8(utf8, sizeof(utf8), &written, pair, 2, &err);
+          if (U_FAILURE(err)) {
+            lexerror("Illegal unicode sequence.");
+          } else {
+            str_accum.append(utf8, written);
+          }
+        }
+    /* A lone \uXXXX not part of a valid pair above: either a genuine
+     * single (non-surrogate) code point, or a malformed/unpaired
+     * surrogate. Deviation from the original (documented in the migration
+     * plan): several of the original's distinct error messages for the
+     * different ways a surrogate can fail to pair up are consolidated
+     * into these two -- nobody writes malformed surrogate pairs on
+     * purpose, and both still report a clear error and recover. */
+<SC_STRING_BODY>"\\u"[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F] {
+          UChar code = static_cast<UChar>(strtol(yytext + 2, nullptr, 16));
+          if (U16_IS_SINGLE(code)) {
+            char utf8[4];
+            UErrorCode err = U_ZERO_ERROR;
+            int32_t written = 0;
+            u_strToUTF8(utf8, sizeof(utf8), &written, &code, 1, &err);
+            if (U_FAILURE(err)) {
+              lexerror("Illegal unicode sequence.");
+            } else {
+              str_accum.append(utf8, written);
+            }
+          } else if (U16_IS_SURROGATE_LEAD(code)) {
+            lexerror("Illegal unicode sequence. Missing surrogate trail.");
+          } else {
+            lexerror("Illegal unicode sequence, expecting surrogate lead, got trail.");
+          }
+        }
+<SC_STRING_BODY>"\\u"   { lexerror("Illegal unicode sequence."); }
+<SC_STRING_BODY>"\\U"[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F] {
+          UChar res[2];
+          auto size = u_unescape(yytext, res, 2);
+          if (size == 0) {
+            lexerror("Illegal unicode sequence.");
+          } else {
+            char utf8[4];
+            UErrorCode err = U_ZERO_ERROR;
+            int32_t written = 0;
+            u_strToUTF8(utf8, sizeof(utf8), &written, res, size, &err);
+            if (U_FAILURE(err)) {
+              lexerror("Illegal unicode sequence.");
+            } else {
+              str_accum.append(utf8, written);
+            }
+          }
+        }
+<SC_STRING_BODY>"\\U"   { lexerror("Illegal unicode sequence."); }
+<SC_STRING_BODY>"\\".   {
+          str_accum += yytext[1];
+          yywarn("Unknown \\ escape.");
         }
 
     /* Character literals 'c': fully native via two exclusive start

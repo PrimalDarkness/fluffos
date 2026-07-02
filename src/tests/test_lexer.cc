@@ -352,6 +352,50 @@ TEST_F(LexerTest, String_InvalidUtf8Byte_Error) {
     EXPECT_GT(num_parse_error, 0);
 }
 
+// '\8'/'\9' in a string aren't valid octal digits (deviation from the
+// original documented in the migration plan: the hand-written version's
+// strtoll() there silently consumed nothing and left an embedded NUL byte
+// plus a stray literal digit in the string -- reported as a clean error
+// here instead).
+TEST_F(LexerTest, String_InvalidOctalDigit_Error) {
+    auto t = Tokenize("\"a\\8b\"\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_EQ(t[0].str, "ab");
+    EXPECT_GT(num_parse_error, 0);
+}
+
+// '\u' followed by fewer than 4 hex digits (or none at all): the bare "\u"
+// fallback rule fires, reporting an error but leaving the non-hex
+// characters that follow to be scanned as ordinary string content --
+// documented deviation from the original, which discarded them instead.
+TEST_F(LexerTest, String_UnicodeShortEscape_Recovers) {
+    auto t = Tokenize("\"a\\u12zz\"\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_EQ(t[0].str, "a12zz");
+    EXPECT_GT(num_parse_error, 0);
+}
+
+TEST_F(LexerTest, String_UnicodeUShortEscape_Recovers) {
+    auto t = Tokenize("\"a\\U1234zz\"\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_EQ(t[0].str, "a1234zz");
+    EXPECT_GT(num_parse_error, 0);
+}
+
+// A string past the ~MAXLINE length cap: still returns L_STRING (with
+// whatever was accumulated), but logs "String too long" -- matching the
+// original's give-up-but-still-return-a-token behavior.
+TEST_F(LexerTest, String_TooLong_Error) {
+    std::string body(5000, 'x');
+    auto t = Tokenize("\"" + body + "\"\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_GT(num_parse_error, 0);
+}
+
 // ============================================================================
 // 3. Character literals
 // ============================================================================
