@@ -55,7 +55,7 @@ AFTER (Phase 6):
 | 3 | Operators, punctuation, whitespace, comments → Flex | `lex.l`, `lex.cc` | ✅ done |
 | 4 | Numeric literals, identifiers → Flex natively; string/char literals/`$N` params → Flex-triggered but algorithm untouched (`lex_string.cc` extraction NOT done, see Phase 4 deviation notes) | `lex.l`, `lex.cc` | ✅ done (245 tests) |
 | 5 | `YY_INPUT` (already wired in Phase 3, ahead of schedule), `'('`, heredocs, `#pragma`/`#line`, EOF/include-stack → Flex-triggered; `yylex_inner()` and its dispatch loop deleted entirely | `lex.l`, `lex.cc` | ✅ done (245 tests) |
-| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`/`lex_util.cc`, `lex.h` | ✅ done (254 tests); round 2: comments/strings/directives also converted (74 tests); round 3: heredoc's "@"/"@@"-prefix-and-terminator also converted, dead-code sweep, `lex.cc`→`lex_util.cc` (78 tests); only the heredoc *body* match and EOF/include-pop bookkeeping remain non-native, both structurally so; WOMBLES + WARN_TAB configs removed along the way |
+| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`/`lex_util.cc`, `lex.h` | ✅ done (254 tests); round 2: comments/strings/directives also converted (74 tests); round 3: heredoc's "@"/"@@"-prefix-and-terminator also converted, dead-code sweep, `lex.cc`→`lex_util.cc` (78 tests); self-review pass: 3 real bugs found and fixed (81 tests); only the heredoc *body* match and EOF/include-pop bookkeeping remain non-native, both structurally so; WOMBLES + WARN_TAB configs removed along the way |
 | 7 | Rename `lex.cc` → `lex_util.cc` once heredoc's "@"/"@@"-prefix-and-terminator also went native (the planned `lex_helpers.cc`/`lex_string.cc` split turned out unnecessary — see the Phase 7 note); dead-code cleanup; sanitizer-clean build (the default `build/` dir already is one); Flex-absent fallback test | `lex.cc`→`lex_util.cc`, `lex.h`, `lex.l`, `src/CMakeLists.txt` | ✅ mostly done — Flex-absent fallback still open (see note) |
 
 > `YY_INPUT` and the buffer-synchronization machinery (`DEFER_TO_LEGACY_SCANNER`,
@@ -1330,7 +1330,143 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 > known-baseline negative-test error set (`bad_utf8_*.c`,
 > `eof_in_*.c`, `bad_at_block.c`, etc.) verified throughout this session.
 
+### Self-review pass — three real behavioral bugs found and fixed
+
+> Prompted by "self review, and see if we changed any behavior, add test
+> case for each behavior change and fix it, don't stop until it's all
+> done." A line-by-line comparison of every native rule against the
+> original C++ logic it replaced, specifically hunting for cases that
+> weren't already documented/intentional deviations. Found three real
+> bugs (all introduced during this session's conversions, not present in
+> the original), fixed all three, added a regression test for each (two of
+> the three; the third's regression is documented as untestable through
+> the current harness, see below), and re-verified with the same full
+> build+gtest+mudlib-boot cycle used throughout this session.
+>
+> **1. Heredoc: trailing whitespace without an immediate newline was
+> mis-treated as body content.** `SC_HEREDOC_TERM`'s
+> `[ \t\v\f\r]*\n` rule (whitespace optionally followed by a required
+> newline) has no way to complete when what actually follows the
+> whitespace is EOF or non-whitespace content instead of a newline — Flex
+> can't match a pattern that requires a specific trailing character if
+> that character never appears. Without a fallback, the only other rule
+> that could match at that position was the single-character `.`
+> catch-all, which incorrectly treated the *first whitespace character
+> itself* as the start of the heredoc body, instead of skipping over it
+> the way the original's `is_wspace` loop did. Concretely:
+> `"@TERM ,x\nTERM\n"` produced a heredoc body starting with a spurious
+> leading space (`" ,x\n"`) instead of `",x\n"`. Fixed by adding an
+> unconditional `<SC_HEREDOC_TERM>[ \t\v\f\r]+` fallback rule (consumes
+> all available whitespace with no side effect, letting the *next* scan
+> decide via `<<EOF>>` or `.` what comes after) — exactly the shape every
+> *other* optional-whitespace rule in this file already had (e.g.
+> `SC_FUNC_OPEN`'s unconditional `[ \t\r\n\v\f]+`), which is why this
+> specific gap stood out once looked for directly. Caught by first
+> confirming the hypothesis empirically (a throwaway test showing the
+> literal bug), then fixed, then replaced with two permanent regression
+> tests: `Heredoc_Text_WhitespaceBeforeTrailingContentSkipped` (the
+> leading-space case above) and
+> `Heredoc_TerminatorTrailingWhitespaceThenEOF_Error` (whitespace then
+> genuine EOF must still be "Illegal terminator", not a spuriously-valid
+> terminator with the whitespace pushed back as body content).
+>
+> **2. Directive: `#pragma`/`#line` keyword matching had no word
+> boundary.** The original recognizes a directive keyword by reading the
+> *entire* whitespace-delimited word after `#` and `strcmp`-ing it exactly
+> against `"pragma"`/`"line"`. The native conversion instead matched a
+> fixed `"pragma"`/`"line"` string directly with Flex regexes
+> (`^"#"[ \t]*"pragma"`, `^"#"[ \t]*"line"[ \t]*`), which has no way to
+> require that nothing else follows immediately -- so `"#pragmatic ..."`
+> or `"#line123 ..."` would match the `"pragma"`/`"line"` prefix and get
+> treated as a pragma/line directive with a garbled argument, instead of
+> the original's "unrecognized directive keyword, silently ignored."
+> Concretely (checked directly against a hand-built input bypassing the
+> preprocessor -- see below for why): `"#line123 foo\n"` would set
+> `current_line` from the digits in `"123"`, where the original does
+> nothing at all for a word that isn't exactly `"line"` or exactly a bare
+> digit run. Fixed by restructuring: a new `SC_DIRECTIVE_KEYWORD` state
+> captures the *whole* word first (`[^ \t\v\f\r\n]+`, matching the
+> original's `!isspace()` word-boundary exactly) and only then dispatches
+> on an exact `strcmp`/`isdigit` check in the rule's action, reproducing
+> the original's algorithm shape instead of approximating it with a fixed
+> string match. This is the same fix pattern as bug 1: a rule that can
+> fail to complete (matching a keyword string with nothing to bound where
+> it ends) needs either a stricter pattern or, as here, a restructure that
+> captures a natural unit (a whole word) before deciding what it means.
+> **No dedicated regression test possible**: `Tokenize()` always runs the
+> full pipeline including the standalone preprocessor, which has its own,
+> independently-correct exact-word directive-name dispatch -- meaning
+> `"#pragmatic"`/`"#line123"` are already rejected as unknown directives
+> by the preprocessor *before* reaching the lexer, in every path
+> `Tokenize()` can exercise. Verified correct by hand (a throwaway debug
+> test with `fprintf` output, confirming both the bug and the fix,
+> removed afterward) rather than as a permanent test; documented in
+> `test_lexer.cc` alongside the pre-existing GCC-bare-digit-form note
+> (which has the same "correct but untestable end-to-end" status, for the
+> same underlying reason -- the preprocessor's own directive dispatch
+> already filters out anything that would exercise either corner). Kept
+> anyway for grammar self-consistency, same reasoning as `SC_BLOCK_COMMENT`.
+>
+> **3. String literal: the "String too long" cap could be bypassed by an
+> all-escapes string.** The overflow check was only called from the two
+> *bulk*-growth rules (the ordinary-text run and raw embedded newlines),
+> on the assumption that "the next bulk match will catch it shortly
+> after" -- true for realistic strings, but not for a string built
+> entirely out of short escape sequences (e.g. thousands of `\n`), which
+> never touches either bulk rule at all. The original bounded *every*
+> string by its `while (l--)` outer-loop counter, decremented once per
+> escape-or-raw-character processed regardless of which one -- so an
+> all-escapes string hit the same ~4095-byte cap as any other in the
+> original, but could grow arbitrarily large (bounded only by the
+> incidental, unrelated per-source-line buffer limit in `refill_buffer()`)
+> in the native conversion. Fixed by replacing the two-call-site
+> `lpc_lex_string_check_overflow()` function with a `STR_CHECK_OVERFLOW()`
+> macro (a macro, not a function, since it needs to `return` out of
+> whichever rule invokes it) and calling it after *every* append to
+> `str_accum`, not just the bulk ones -- matching the original's
+> per-iteration bound regardless of input composition. Regression test:
+> `String_TooLong_AllEscapes_Error` (10,000 `"\n"` escapes, comfortably
+> past `MAXLINE`, must still trigger the cap). Note this string is never
+> actually closed (the cap fires long before any closing quote would), so
+> -- in both the original and the fix -- the abandoned remainder of the
+> malformed input gets left for the top-level scanner to trip over
+> afterward (bare backslashes aren't valid top-level syntax either),
+> producing a cascade of further errors; the test only checks the first
+> token and that at least one error fired, not a clean single-token
+> result, since neither the original nor the fix ever provided that for
+> this doubly-malformed shape.
+>
+> **Systematic sweep for the same bug class.** Bugs 1 and 2 share a root
+> cause: a Flex pattern shaped like "optional/repeated element, then a
+> *specific required* trailing element" (`X*Y` or `X+Y`) has no way to
+> complete when that trailing element doesn't actually appear next, and
+> without an explicit fallback rule, whatever *other* rule can match a
+> shorter prefix at that position wins by default -- often incorrectly.
+> Every repeated/optional (`*`/`+`) pattern in the final `lex.l` was
+> re-examined against this specific failure mode: the `'('` compound-token
+> rules (`"("[ws]*"{"` etc.) turn out safe despite the same surface shape,
+> because their fallback (bare `"("`) is itself a complete, valid token,
+> and the leftover whitespace gets picked up independently by the
+> unconditional top-level whitespace rules on the next scan -- unlike
+> `SC_HEREDOC_TERM`, which had no such independent whitespace-eating rule
+> before this pass (now it does). The directive rules
+> (`SC_DIRECTIVE_PRAGMA`/`SC_DIRECTIVE_LINE`/`SC_DIRECTIVE_SKIP`'s
+> `[^\n]*` tail captures, the new `SC_DIRECTIVE_KEYWORD` word capture, the
+> string/char escape rules' digit-run patterns) all turn out safe for
+> the same reason as each other: none of them require a *specific*
+> trailing character to complete, only "zero or more of a restricted
+> class" or "one or more of a restricted class with an already-present
+> fallback for zero," so there was nothing left to find beyond the two
+> fixed here.
+>
+> Verified with the same full cycle as every other checkpoint in this
+> session: `cmake -B build` (fresh reconfigure) + `cmake --build build`,
+> `ctest --test-dir build --output-on-failure` (202 tests, still
+> ASan-instrumented), and a full mudlib `-ftest` boot matching the same
+> known-baseline negative-test error set used throughout.
+
 ### Phase 7 — mostly done
+
 - [x] ~~Delete `compiler/internal/lex.cc`~~ Renamed to `lex_util.cc` instead (still has real content: global state + helpers, nothing left to delete outright)
 - [x] ~~Create `lex_helpers.cc` / `lex_helpers.h` with moved functions~~ Not needed — everything fit in one renamed file once heredoc's terminator-recognition also went native (see the Phase 7 note above)
 - [x] Remove `"compiler/internal/lex.cc"` from `src/CMakeLists.txt` (replaced with `"compiler/internal/lex_util.cc"`)

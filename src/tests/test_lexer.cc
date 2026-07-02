@@ -396,6 +396,35 @@ TEST_F(LexerTest, String_TooLong_Error) {
     EXPECT_GT(num_parse_error, 0);
 }
 
+// Regression test for a gap caught during a self-review pass (not present
+// in the original, which bounded string scanning via its `while (l--)`
+// outer-loop counter regardless of what kind of content that was): the
+// "String too long" overflow check used to only be called from the
+// ordinary-run and raw-newline rules, so a string built entirely out of
+// short escape sequences (never touching either of those two rules) could
+// grow far past the ~MAXLINE cap before anything caught it. 10000 "\n"
+// escapes accumulate to 10000 output bytes -- comfortably past MAXLINE
+// (4096) -- and must still trigger the cap.
+//
+// Note this string is never actually closed (the overflow fires long
+// before the closing quote), so -- in both the original and here -- the
+// unconsumed remainder of the malformed input gets left for the top-level
+// scanner to trip over afterward (a string of bare backslashes isn't valid
+// top-level LPC syntax either), producing a cascade of further "illegal
+// character" tokens/errors. That cascade is expected for this kind of
+// doubly-malformed input and isn't what this test is checking; only the
+// first token (the truncated string itself) and that at least one error
+// was reported matter here.
+TEST_F(LexerTest, String_TooLong_AllEscapes_Error) {
+    std::string body;
+    for (int i = 0; i < 10000; i++) body += "\\n";
+    auto t = Tokenize("\"" + body + "\"\n");
+    ASSERT_FALSE(t.empty());
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_LE(t[0].str.size(), static_cast<size_t>(MAXLINE) + 1);
+    EXPECT_GT(num_parse_error, 0);
+}
+
 // ============================================================================
 // 3. Character literals
 // ============================================================================
@@ -731,6 +760,33 @@ TEST_F(LexerTest, Heredoc_Text_TrailingContentAfterTerminator) {
     EXPECT_EQ(t[1].kind, ';');
 }
 
+// Regression test for a bug caught during a self-review pass (not present
+// in the original): when whitespace after the terminator name is followed
+// by non-whitespace content -- rather than immediately by a newline -- that
+// whitespace must still be skipped before the trailing content becomes the
+// first byte of the heredoc body. An earlier version of the native
+// SC_HEREDOC_TERM conversion only handled "whitespace immediately followed
+// by newline" as a unit; whitespace-then-EOF or whitespace-then-other-
+// content fell through to a single-character catch-all that incorrectly
+// treated the *whitespace itself* as body content, producing a spurious
+// leading space the original never would have.
+TEST_F(LexerTest, Heredoc_Text_WhitespaceBeforeTrailingContentSkipped) {
+    auto t = Tokenize("@TERM ,x\nTERM\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_EQ(t[0].str.substr(0, 2), ",x");
+}
+
+// Same bug, EOF variant: trailing whitespace after the terminator name
+// with genuine EOF (no newline at all) must still be an "Illegal
+// terminator" error -- not accidentally treated as a valid terminator with
+// the whitespace itself pushed back as body content.
+TEST_F(LexerTest, Heredoc_TerminatorTrailingWhitespaceThenEOF_Error) {
+    auto t = Tokenize("@TERM  ");
+    EXPECT_TRUE(t.empty());
+    EXPECT_GT(num_parse_error, 0);
+}
+
 // ============================================================================
 // 8. Pragmas and '#line'/'#' directives
 // ============================================================================
@@ -823,16 +879,27 @@ TEST_F(LexerTest, Directive_Line_WithQuotedFilename) {
     EXPECT_EQ(current_line, 51);
 }
 
-// NOTE: the GCC-style "# N [\"file\"]" line marker (no "line" keyword) is
-// NOT reachable through Tokenize()/the real pipeline -- the standalone
-// preprocessor's own directive-name extraction captures the leading digit
-// run as the (unrecognized) directive name itself rather than leaving it
-// for a "bare digit" fallback, so it never reaches the lexer at all (a
-// preexisting preprocessor limitation, unrelated to this conversion; see
-// the migration plan). lex.l's `^"#"[ \t]+/[0-9]` rule for this form is
-// kept anyway for grammar self-consistency, same rationale as
-// SC_BLOCK_COMMENT, but there's no test for it here since it can't
-// actually be exercised end-to-end.
+// NOTE: two directive-handling corners have no dedicated test here because
+// Tokenize() always runs the full pipeline (start_new_file() -> the
+// standalone preprocessor -> the lexer), and the preprocessor itself
+// blocks both before the lexer ever sees them:
+//   - The GCC-style "# N [\"file\"]" line marker (no "line" keyword): the
+//     preprocessor's own directive-name extraction captures the leading
+//     digit run as the (unrecognized) directive name itself rather than
+//     leaving it for a "bare digit" fallback, so "# 50 ..." is rejected as
+//     an unknown directive before reaching the lexer (a preexisting
+//     preprocessor limitation, unrelated to this conversion).
+//   - Word-boundary correctness for "pragma"/"line" (e.g. confirming that
+//     "#pragmatic" or "#line123" are treated as unrecognized directives,
+//     not as "#pragma"/"#line" with a garbled argument): the preprocessor
+//     only ever re-emits "#pragma "/"#line " when its own directive-name
+//     extraction matched the exact word "pragma"/"line", so anything that
+//     would exercise SC_DIRECTIVE_KEYWORD's word-boundary check in lex.l
+//     is, by construction, already filtered out upstream.
+// Both are still handled correctly in lex.l (kept for grammar
+// self-consistency and correctness, same rationale as SC_BLOCK_COMMENT,
+// and verified by hand during a self-review pass -- see the migration
+// plan), just not exercisable end-to-end through this test harness.
 
 // Multiple spaces between "pragma" and its argument: a minor, documented
 // robustness improvement over the original (which only skipped a single

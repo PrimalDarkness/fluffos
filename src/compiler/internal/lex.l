@@ -94,32 +94,46 @@ static std::string str_accum;
 // existed because the original accumulated directly into a fixed-size
 // buffer; str_accum has no such fixed size, but an unbounded string
 // literal is still almost certainly malformed input, not something to
-// scan forever). Checked from the rules that can grow str_accum in bulk
-// (the ordinary-run and raw-newline rules); small fixed-width escapes
-// aren't checked after every single one, since the next bulk-growth match
-// will catch the overflow shortly after regardless.
-static bool lpc_lex_string_check_overflow(int *out_token) {
-  if (static_cast<int>(str_accum.size()) <= MAXLINE) return false;
-  lexerror("String too long");
-  if (!u8_validate(str_accum.c_str())) {
-    lexerror("Invalid UTF8 string");
-    *out_token = YYerror;
-  } else {
-    yylval.string = scratch_copy(str_accum.c_str());
-    *out_token = L_STRING;
-  }
-  return true;
-}
+// scan forever). A macro, not a function, because it needs to `return`
+// out of whichever Flex rule invokes it. Called after every append to
+// str_accum below, not just the bulk-growth ones (ordinary-run/raw-
+// newline): the original's cap was enforced by its `while (l--)` loop
+// counting every outer iteration -- one escape sequence or one raw
+// character each -- so a string built entirely out of short escapes (e.g.
+// thousands of "\n") must hit the same cap a long run of ordinary text
+// would, not sail past it because none of the small per-escape rules
+// happened to check.
+#define STR_CHECK_OVERFLOW()                                    \
+  do {                                                          \
+    if (static_cast<int>(str_accum.size()) > MAXLINE) {         \
+      int lpc_str_tok_;                                         \
+      lexerror("String too long");                              \
+      if (!u8_validate(str_accum.c_str())) {                    \
+        lexerror("Invalid UTF8 string");                        \
+        lpc_str_tok_ = YYerror;                                 \
+      } else {                                                  \
+        yylval.string = scratch_copy(str_accum.c_str());        \
+        lpc_str_tok_ = L_STRING;                                \
+      }                                                         \
+      BEGIN(INITIAL);                                           \
+      return lpc_str_tok_;                                      \
+    }                                                            \
+  } while (0)
 
 // Handles the tail of a "#line N ["file"]" or GCC-style "# N ["file"]"
-// directive: `tail` is everything Flex matched after the "line" keyword
-// (or after "#" + whitespace for the keyword-less form), not including the
-// newline. Mirrors the original parseDirective()'s behavior: if there's no
-// leading digit run, silently do nothing (not an error -- matches the
-// original's `if (isdigit(p[0]))` guard with no else branch); the filename
-// is read as raw bytes up to the next '"' with no escape processing,
-// exactly like the original.
+// directive: `tail` is everything Flex matched starting right after the
+// "line" keyword (whitespace and all -- the SC_DIRECTIVE_KEYWORD rule below
+// deliberately does NOT consume the whitespace between "line" and the
+// number itself, unlike the number for the GCC-style keyword-less form,
+// which is pushed back in full including its own leading position), not
+// including the newline. Mirrors the original parseDirective()'s behavior:
+// if there's no leading digit run (after skipping leading whitespace, same
+// as the original's own whitespace-skip-then-isdigit(p[0]) check), silently
+// do nothing (not an error); the filename is read as raw bytes up to the
+// next '"' with no escape processing, exactly like the original.
 static void lpc_lex_handle_line_directive(const char *tail) {
+  while (*tail == ' ' || *tail == '\t') tail++;
+  if (!isdigit(static_cast<unsigned char>(*tail))) return;
   char *end = nullptr;
   long line_num = strtol(tail, &end, 10);
   if (end == tail) return;  // no leading digits at all
@@ -182,13 +196,15 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
  * strip these before the lexer sees them (it only skips over quoted text
  * to avoid macro-expanding inside it), so this one is a genuinely reached
  * part of the grammar. See the '"' open rule below.
- * SC_DIRECTIVE_PRAGMA / SC_DIRECTIVE_LINE: the tail of a "#pragma ..." or
- * "#line N [\"file\"]" directive (also reached for the preprocessor's own
- * GCC-style "# N [\"file\"]" line markers, emitted around every
- * #include). Unlike '#include'/'#define'/etc., the preprocessor recognizes
- * these two by name but re-emits them into its output rather than
- * consuming them, so they're genuinely reached here. See the directive
- * rules below.
+ * SC_DIRECTIVE_KEYWORD: the whitespace-delimited word right after '#'
+ * (before it's known to be "pragma", "line", a GCC-style bare line number,
+ * or unrecognized). SC_DIRECTIVE_PRAGMA / SC_DIRECTIVE_LINE: the tail of a
+ * "#pragma ..." or "#line N [\"file\"]" directive (also reached for the
+ * preprocessor's own GCC-style "# N [\"file\"]" line markers, emitted
+ * around every #include). Unlike '#include'/'#define'/etc., the
+ * preprocessor recognizes these two by name but re-emits them into its
+ * output rather than consuming them, so they're genuinely reached here.
+ * See the directive rules below.
  * SC_HEREDOC_TERM: the "@"/"@@" prefix and terminator identifier of a
  * heredoc (e.g. "@END" in "@END\nbody\nEND\n"). Only this *opening* piece
  * is native -- the heredoc *body* is matched against the terminator at
@@ -201,6 +217,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 %x SC_CHAR_CLOSE
 %x SC_BLOCK_COMMENT
 %x SC_STRING_BODY
+%x SC_DIRECTIVE_KEYWORD
 %x SC_DIRECTIVE_PRAGMA
 %x SC_DIRECTIVE_LINE
 %x SC_DIRECTIVE_SKIP
@@ -279,15 +296,13 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 
 <SC_STRING_BODY>[^\\\"\n]+ {
           str_accum.append(yytext, yyleng);
-          int tok;
-          if (lpc_lex_string_check_overflow(&tok)) { BEGIN(INITIAL); return tok; }
+          STR_CHECK_OVERFLOW();
         }
 <SC_STRING_BODY>\n {
           current_line++;
           total_lines++;
           str_accum += '\n';
-          int tok;
-          if (lpc_lex_string_check_overflow(&tok)) { BEGIN(INITIAL); return tok; }
+          STR_CHECK_OVERFLOW();
         }
 <SC_STRING_BODY>"\""   {
           BEGIN(INITIAL);
@@ -305,14 +320,14 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
         }
 
 <SC_STRING_BODY>"\\\n"  { current_line++; total_lines++; }
-<SC_STRING_BODY>"\\n"   { str_accum += '\n'; }
-<SC_STRING_BODY>"\\t"   { str_accum += '\t'; }
-<SC_STRING_BODY>"\\r"   { str_accum += '\r'; }
-<SC_STRING_BODY>"\\b"   { str_accum += '\b'; }
-<SC_STRING_BODY>"\\a"   { str_accum += '\x07'; }
-<SC_STRING_BODY>"\\e"   { str_accum += '\x1b'; }
-<SC_STRING_BODY>"\\\""  { str_accum += '"'; }
-<SC_STRING_BODY>"\\\\"  { str_accum += '\\'; }
+<SC_STRING_BODY>"\\n"   { str_accum += '\n'; STR_CHECK_OVERFLOW(); }
+<SC_STRING_BODY>"\\t"   { str_accum += '\t'; STR_CHECK_OVERFLOW(); }
+<SC_STRING_BODY>"\\r"   { str_accum += '\r'; STR_CHECK_OVERFLOW(); }
+<SC_STRING_BODY>"\\b"   { str_accum += '\b'; STR_CHECK_OVERFLOW(); }
+<SC_STRING_BODY>"\\a"   { str_accum += '\x07'; STR_CHECK_OVERFLOW(); }
+<SC_STRING_BODY>"\\e"   { str_accum += '\x1b'; STR_CHECK_OVERFLOW(); }
+<SC_STRING_BODY>"\\\""  { str_accum += '"'; STR_CHECK_OVERFLOW(); }
+<SC_STRING_BODY>"\\\\"  { str_accum += '\\'; STR_CHECK_OVERFLOW(); }
 <SC_STRING_BODY>"\\"[0-7]+ {
           long long tmp = strtoll(yytext + 1, nullptr, 8);
           if (tmp > 255) {
@@ -320,6 +335,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
             tmp = 'x';
           }
           str_accum += static_cast<char>(tmp);
+          STR_CHECK_OVERFLOW();
         }
     /* Deviation from the original (documented in the migration plan): '\8'
      * and '\9' aren't valid octal digits. The original's strtoll() there
@@ -336,10 +352,12 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
             tmp = 'x';
           }
           str_accum += static_cast<char>(tmp);
+          STR_CHECK_OVERFLOW();
         }
 <SC_STRING_BODY>"\\x"   {
           str_accum += 'x';
           yywarn("\\x must be followed by a valid hex value; interpreting as 'x' instead.");
+          STR_CHECK_OVERFLOW();
         }
     /* \uXXXX\uYYYY: a UTF-16 surrogate pair, matched and decoded as one
      * unit (the lead's second hex digit is 8-B, the trail's is C-F --
@@ -361,6 +379,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
             lexerror("Illegal unicode sequence.");
           } else {
             str_accum.append(utf8, written);
+            STR_CHECK_OVERFLOW();
           }
         }
     /* A lone \uXXXX not part of a valid pair above: either a genuine
@@ -381,6 +400,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
               lexerror("Illegal unicode sequence.");
             } else {
               str_accum.append(utf8, written);
+              STR_CHECK_OVERFLOW();
             }
           } else if (U16_IS_SURROGATE_LEAD(code)) {
             lexerror("Illegal unicode sequence. Missing surrogate trail.");
@@ -403,6 +423,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
               lexerror("Illegal unicode sequence.");
             } else {
               str_accum.append(utf8, written);
+              STR_CHECK_OVERFLOW();
             }
           }
         }
@@ -410,6 +431,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 <SC_STRING_BODY>"\\".   {
           str_accum += yytext[1];
           yywarn("Unknown \\ escape.");
+          STR_CHECK_OVERFLOW();
         }
 
     /* Character literals 'c': fully native via two exclusive start
@@ -614,24 +636,58 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
     /* '#pragma'/'#line' directives: fully native, no outp access. Anchored
      * to the start of a line -- replaces the hand-written scanner's
      * `*(outp - 2) == '\n'` check. A '#' NOT at the start of a line simply
-     * won't match any of these rules and falls through to the generic `.`
-     * catch-all at the bottom, which reports it as illegal (matching the
-     * original's `else { goto badlex; }`).
+     * won't match this rule and falls through to the generic `.` catch-all
+     * at the bottom, which reports it as illegal (matching the original's
+     * `else { goto badlex; }`).
      *
      * '#include'/'#define'/etc. never reach here: the preprocessor fully
      * consumes those. It recognizes '#pragma'/'#line' by name too, but
      * re-emits them verbatim rather than consuming them (and synthesizes
      * its own "#line N "file"" markers around every #include), so these
-     * rules are genuinely exercised on any file with an #include. Anything
-     * else starting with '#' at line start (a directive the preprocessor
-     * should already have consumed, reached only if the lexer somehow runs
-     * on non-preprocessed input) is silently skipped via SC_DIRECTIVE_SKIP,
-     * matching the original's silent fallthrough for an unrecognized
-     * directive keyword. */
-^"#"[ \t]*"pragma"     { BEGIN(SC_DIRECTIVE_PRAGMA); }
-^"#"[ \t]*"line"[ \t]* { BEGIN(SC_DIRECTIVE_LINE); }
-^"#"[ \t]+/[0-9]        { BEGIN(SC_DIRECTIVE_LINE); }
-^"#"                    { BEGIN(SC_DIRECTIVE_SKIP); }
+     * rules are genuinely exercised on any file with an #include.
+     *
+     * The keyword itself is recognized by first capturing the whole
+     * whitespace-delimited word after '#' (SC_DIRECTIVE_KEYWORD below),
+     * exactly like the original's identifier-scan-loop-then-strcmp, rather
+     * than matching a fixed "pragma"/"line" string directly -- a fixed
+     * string match has no way to require a word boundary afterward, so it
+     * would wrongly treat e.g. "#pragmatic" or "#line123" as "#pragma"/
+     * "#line" with a garbled argument instead of an unrecognized directive
+     * (bug caught during a self-review pass; also unreachable in the real
+     * pipeline today, since the preprocessor's own directive-name
+     * extraction is exact-word-matched and would reject those as unknown
+     * directives before the lexer ever saw them -- fixed anyway, for the
+     * same "grammar self-consistency" reasoning as SC_BLOCK_COMMENT). */
+^"#"[ \t\v\f\r]* { BEGIN(SC_DIRECTIVE_KEYWORD); }
+
+<SC_DIRECTIVE_KEYWORD>[^ \t\v\f\r\n]+ {
+          if (strcmp(yytext, "pragma") == 0) {
+            BEGIN(SC_DIRECTIVE_PRAGMA);
+          } else if (strcmp(yytext, "line") == 0) {
+            BEGIN(SC_DIRECTIVE_LINE);
+          } else if (isdigit(static_cast<unsigned char>(yytext[0]))) {
+            // GCC-style "# N ..." line marker (no "line" keyword): push
+            // the whole captured word back so SC_DIRECTIVE_LINE's own tail
+            // capture includes the number itself, exactly as if it had
+            // matched there directly.
+            yyless(0);
+            BEGIN(SC_DIRECTIVE_LINE);
+          } else {
+            // Unrecognized directive keyword: silently skipped, matching
+            // the original's fallthrough when neither "pragma"/"line" nor
+            // a leading digit matched.
+            BEGIN(SC_DIRECTIVE_SKIP);
+          }
+        }
+<SC_DIRECTIVE_KEYWORD>\n {
+          // Empty keyword (e.g. a bare "#" or "#   " with nothing else on
+          // the line): push the newline back so the top-level "\n" rule
+          // handles it normally, matching the original's own "put the
+          // newline back" dance at the end of parseDirective().
+          yyless(0);
+          BEGIN(INITIAL);
+        }
+<SC_DIRECTIVE_KEYWORD><<EOF>> { BEGIN(INITIAL); }
 
 <SC_DIRECTIVE_PRAGMA>[^\n]* {
           // Skip leading whitespace robustly (a minor, documented
@@ -679,6 +735,18 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
           YY_FLUSH_BUFFER;
           return parseHeredoc(heredoc_terminator.c_str(), heredoc_is_array);
         }
+    /* Trailing whitespace NOT immediately followed by a newline (i.e. the
+     * rule above couldn't complete because EOF or non-whitespace content
+     * comes next instead) -- matches the original's is_wspace skip loop,
+     * which keeps consuming whitespace one character at a time regardless
+     * of what eventually follows it. Bug fixed here (found during a
+     * self-review pass, not present in the original): without this rule,
+     * the "." catch-all below -- being the only other option Flex can
+     * match when "[ \t\v\f\r]*\n" fails to complete -- would match just
+     * the FIRST whitespace character and incorrectly treat it as the
+     * first byte of the heredoc body, instead of skipping it like the
+     * original does. */
+<SC_HEREDOC_TERM>[ \t\v\f\r]+ { /* consumed; next scan decides via <<EOF>> or "." below */ }
 <SC_HEREDOC_TERM><<EOF>> {
           // Matches the original: EOF anywhere before the trailing
           // newline is "Illegal terminator", even if a well-formed
