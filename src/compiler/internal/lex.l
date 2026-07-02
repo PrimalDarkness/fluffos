@@ -92,8 +92,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 
 %%
 
-[ \f\v\r]   { /* ignore */ }
-\t          { if (CONFIG_INT(__RC_WARN_TAB__)) yywarn("<TAB>"); }
+[ \t\f\v\r] { /* ignore */ }
 \n          { lpc_lex_newline(); }
 
 "/*"        {

@@ -154,7 +154,6 @@ they always match the options it actually recognizes.
 
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|
-| `warn tab` | int | 0 | Warn when source files are indented with tabs instead of spaces. |
 | `trace` | int | 1 | Enable the trace() and traceprefix() efuns (leaving it off runs slightly faster). |
 | `trace code` | int | 0 | Include the preceding lines of LPC code in error traces (slower). |
 | `has console` | int | 1 | Allow the driver's interactive console via the -C command-line argument. |

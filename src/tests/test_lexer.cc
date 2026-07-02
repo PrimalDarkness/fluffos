@@ -1,9 +1,20 @@
-// test_lexer.cc — token-level unit tests for the LPC lexer (Phase 2)
+// test_lexer.cc — token-level unit tests for the LPC lexer (Phase 2/6)
 //
 // Tests are written against the yylex() entry point (Flex-generated), so
 // they don't care which rule or helper function actually produced a given
 // token as the migration to native Flex rules progressed through Phases
-// 3-5.
+// 3-6.
+//
+// Mechanical, single-shape tokens (single-char operators, punctuation,
+// reserved words) are covered by compact table-driven tests below rather
+// than one TEST_F per token: Flex matches each of these with a literal
+// string pattern and a one-line return, so there's effectively one shared
+// failure mode per table, not per row. Test *weight* instead goes to the
+// genuinely complex and error-prone corners: string/char escape decoding
+// (octal/hex/unicode, including surrogate pairs), scratch-buffer boundary
+// crossings, heredoc/comment/directive recovery after malformed input, and
+// the lexer-level error paths (lexerror()/yyerror(), which log and return
+// rather than longjmp -- see AGENTS.md and compiler.cc's yyerror()).
 
 #include "base/std.h"
 
@@ -31,7 +42,7 @@
 
 struct Token {
     int kind;           // Bison token id
-    LPC_INT number;     // valid when kind == L_NUMBER
+    LPC_INT number;     // valid when kind == L_NUMBER / L_PARAMETER
     LPC_FLOAT real;     // valid when kind == L_REAL
     std::string text;   // copy of yytext at token time
     std::string str;    // copy of yylval.string when kind == L_STRING
@@ -47,7 +58,10 @@ extern YYSTYPE yylval;
 // mem_block[] initialized (because parseDirective() processes #line
 // directives that call add_program_file() → add_to_mem_block()).  We
 // replicate just the minimum init that prolog() does, then undo it in
-// cleanup.
+// cleanup. num_parse_error is reset to 0 here, so every test can check it
+// directly after a Tokenize() call to see whether that source triggered a
+// lexer-level error (lexerror()/yyerror() log and return -- they don't
+// longjmp -- so this is always safe to inspect afterward).
 // ---------------------------------------------------------------------------
 
 static std::vector<Token> Tokenize(const std::string& source,
@@ -79,7 +93,7 @@ static std::vector<Token> Tokenize(const std::string& source,
         if (k <= 0) break;
         Token t;
         t.kind   = k;
-        t.number = (k == L_NUMBER) ? yylval.number : 0;
+        t.number = (k == L_NUMBER || k == L_PARAMETER) ? yylval.number : 0;
         t.real   = (k == L_REAL)   ? yylval.real   : 0.0;
         t.text   = yytext;
         t.str    = (k == L_STRING && yylval.string) ? yylval.string : "";
@@ -123,31 +137,34 @@ class LexerTest : public ::testing::Test {
 };
 
 // ============================================================================
-// 1. Integer decimal literals
+// 1. Numeric literals — mechanical forms (table) + the genuinely ambiguous
+//    ones kept as standalone regression tests.
 // ============================================================================
 
-TEST_F(LexerTest, IntDecimal_Zero) {
-    auto t = Tokenize("0\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[0].number, 0);
-}
-
-TEST_F(LexerTest, IntDecimal_Simple) {
-    auto t = Tokenize("42\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[0].number, 42);
-}
-
-TEST_F(LexerTest, IntDecimal_Large) {
-    auto t = Tokenize("1000000\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[0].number, 1000000);
+TEST_F(LexerTest, IntegerLiteral_Table) {
+    struct Case { const char* src; LPC_INT expect; };
+    static const Case cases[] = {
+        {"0\n", 0},
+        {"42\n", 42},
+        {"1000000\n", 1000000},
+        {"0xff\n", 0xff},
+        {"0X1A\n", 0x1A},
+        {"0xDEAD\n", 0xDEAD},
+        {"0b1010\n", 10},
+        {"0B0001\n", 1},
+        {"1_000_000\n", 1000000},
+    };
+    for (auto& c : cases) {
+        auto t = Tokenize(c.src);
+        ASSERT_EQ(t.size(), 1u) << c.src;
+        EXPECT_EQ(t[0].kind, L_NUMBER) << c.src;
+        EXPECT_EQ(t[0].number, c.expect) << c.src;
+    }
 }
 
 TEST_F(LexerTest, IntDecimal_Negative) {
+    // Unary minus is its own token; the lexer never produces negative
+    // number literals directly.
     auto t = Tokenize("-99\n");
     ASSERT_EQ(t.size(), 2u);
     EXPECT_EQ(t[0].kind, '-');
@@ -155,72 +172,19 @@ TEST_F(LexerTest, IntDecimal_Negative) {
     EXPECT_EQ(t[1].number, 99);
 }
 
-// ============================================================================
-// 2. Integer hex literals
-// ============================================================================
-
-TEST_F(LexerTest, IntHex_LowerX) {
-    auto t = Tokenize("0xff\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[0].number, 0xff);
-}
-
-TEST_F(LexerTest, IntHex_UpperX) {
-    auto t = Tokenize("0X1A\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[0].number, 0x1A);
-}
-
-TEST_F(LexerTest, IntHex_Large) {
-    auto t = Tokenize("0xDEAD\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[0].number, 0xDEAD);
-}
-
-// ============================================================================
-// 3. Integer binary literals
-// ============================================================================
-
-TEST_F(LexerTest, IntBinary_Simple) {
-    auto t = Tokenize("0b1010\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[0].number, 10);
-}
-
-TEST_F(LexerTest, IntBinary_UpperB) {
-    auto t = Tokenize("0B0001\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[0].number, 1);
-}
-
-// ============================================================================
-// 4. Float literals
-// ============================================================================
-
-TEST_F(LexerTest, Float_OnePointFive) {
-    auto t = Tokenize("1.5\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_REAL);
-    EXPECT_DOUBLE_EQ(t[0].real, 1.5);
-}
-
-TEST_F(LexerTest, Float_Zero) {
-    auto t = Tokenize("0.0\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_REAL);
-    EXPECT_DOUBLE_EQ(t[0].real, 0.0);
-}
-
-TEST_F(LexerTest, Float_Pi) {
-    auto t = Tokenize("3.14\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_REAL);
-    EXPECT_NEAR(t[0].real, 3.14, 1e-9);
+TEST_F(LexerTest, FloatLiteral_Table) {
+    struct Case { const char* src; double expect; };
+    static const Case cases[] = {
+        {"1.5\n", 1.5},
+        {"0.0\n", 0.0},
+        {"3.14\n", 3.14},
+    };
+    for (auto& c : cases) {
+        auto t = Tokenize(c.src);
+        ASSERT_EQ(t.size(), 1u) << c.src;
+        EXPECT_EQ(t[0].kind, L_REAL) << c.src;
+        EXPECT_NEAR(t[0].real, c.expect, 1e-9) << c.src;
+    }
 }
 
 TEST_F(LexerTest, Float_TrailingDot) {
@@ -243,47 +207,50 @@ TEST_F(LexerTest, Range_NotConfusedWithTrailingDotFloat) {
     EXPECT_EQ(t[2].number, 5);
 }
 
-TEST_F(LexerTest, Int_Underscored) {
-    auto t = Tokenize("1_000_000\n");
-    ASSERT_EQ(t.size(), 1u);
+// Same ambiguity, one dot further: "1...2" is NUMBER(1) DOT_DOT_DOT
+// NUMBER(2), not NUMBER(1) RANGE DOT NUMBER(2) -- exercises Flex's longest-
+// match rule picking "..." over ".." at the same start position.
+TEST_F(LexerTest, Range_TripleDotNotConfused) {
+    auto t = Tokenize("1...2\n");
+    ASSERT_EQ(t.size(), 3u);
     EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[0].number, 1000000);
+    EXPECT_EQ(t[0].number, 1);
+    EXPECT_EQ(t[1].kind, L_DOT_DOT_DOT);
+    EXPECT_EQ(t[2].kind, L_NUMBER);
+    EXPECT_EQ(t[2].number, 2);
 }
 
 // ============================================================================
-// 5. String literals — basic
+// 2. String literals
 // ============================================================================
 
-TEST_F(LexerTest, String_Hello) {
-    auto t = Tokenize("\"hello\"\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_STRING);
-    EXPECT_STREQ(t[0].str.c_str(), "hello");
+TEST_F(LexerTest, String_Basic_Table) {
+    struct Case { const char* src; const char* expect; };
+    static const Case cases[] = {
+        {"\"hello\"\n", "hello"},
+        {"\"\"\n", ""},
+    };
+    for (auto& c : cases) {
+        auto t = Tokenize(c.src);
+        ASSERT_EQ(t.size(), 1u) << c.src;
+        EXPECT_EQ(t[0].kind, L_STRING) << c.src;
+        EXPECT_EQ(t[0].str, c.expect) << c.src;
+    }
 }
 
-TEST_F(LexerTest, String_Empty) {
-    auto t = Tokenize("\"\"\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_STRING);
-    EXPECT_STREQ(t[0].str.c_str(), "");
+TEST_F(LexerTest, String_EscapeSequences_Table) {
+    struct Case { const char* src; const char* expect; };
+    static const Case cases[] = {
+        {"\"\\n\"\n", "\n"}, {"\"\\t\"\n", "\t"}, {"\"\\r\"\n", "\r"},
+        {"\"\\b\"\n", "\b"}, {"\"\\a\"\n", "\a"}, {"\"\\e\"\n", "\x1b"},
+        {"\"\\\\\"\n", "\\"}, {"\"\\\"\"\n", "\""},
+    };
+    for (auto& c : cases) {
+        auto t = Tokenize(c.src);
+        ASSERT_EQ(t.size(), 1u) << c.src;
+        EXPECT_EQ(t[0].str, c.expect) << c.src;
+    }
 }
-
-// ============================================================================
-// 6. String escape sequences
-// ============================================================================
-
-TEST_F(LexerTest, String_EscapeNewline)    { auto t = Tokenize("\"\\n\"\n"); EXPECT_EQ(t[0].str, "\n"); }
-TEST_F(LexerTest, String_EscapeTab)       { auto t = Tokenize("\"\\t\"\n"); EXPECT_EQ(t[0].str, "\t"); }
-TEST_F(LexerTest, String_EscapeReturn)    { auto t = Tokenize("\"\\r\"\n"); EXPECT_EQ(t[0].str, "\r"); }
-TEST_F(LexerTest, String_EscapeBackspace) { auto t = Tokenize("\"\\b\"\n"); EXPECT_EQ(t[0].str, "\b"); }
-TEST_F(LexerTest, String_EscapeBell)      { auto t = Tokenize("\"\\a\"\n"); EXPECT_EQ(t[0].str, "\a"); }
-TEST_F(LexerTest, String_EscapeEscape)    { auto t = Tokenize("\"\\e\"\n"); EXPECT_EQ(t[0].str, "\x1b"); }
-TEST_F(LexerTest, String_EscapeBackslash) { auto t = Tokenize("\"\\\\\"\n"); EXPECT_EQ(t[0].str, "\\"); }
-TEST_F(LexerTest, String_EscapeQuote)     { auto t = Tokenize("\"\\\"\"\n"); EXPECT_EQ(t[0].str, "\""); }
-
-// ============================================================================
-// 7. String octal / hex / unicode escapes
-// ============================================================================
 
 TEST_F(LexerTest, String_OctalEscape) {
     auto t = Tokenize("\"\\101\"\n");  // 0101 octal = 65 = 'A'
@@ -311,8 +278,82 @@ TEST_F(LexerTest, String_Unicode8) {
     EXPECT_EQ(static_cast<unsigned char>(t[0].str[0]), 'A');
 }
 
+// 😀 is a UTF-16 surrogate pair for U+1F600 (grinning face emoji),
+// encoded as 4-byte UTF-8 (F0 9F 98 80). Exercises the lead/trail surrogate
+// combination path in parseStringLiteral(), not just a single-codepoint
+// escape.
+TEST_F(LexerTest, String_UnicodeSurrogatePair) {
+    auto t = Tokenize("\"\\uD83D\\uDE00\"\n");
+    ASSERT_EQ(t.size(), 1u);
+    ASSERT_EQ(t[0].str.size(), 4u);
+    EXPECT_EQ(static_cast<unsigned char>(t[0].str[0]), 0xF0);
+    EXPECT_EQ(static_cast<unsigned char>(t[0].str[1]), 0x9F);
+    EXPECT_EQ(static_cast<unsigned char>(t[0].str[2]), 0x98);
+    EXPECT_EQ(static_cast<unsigned char>(t[0].str[3]), 0x80);
+}
+
+// A lone trail surrogate with no preceding lead surrogate: reported as an
+// error ("expecting surrogate lead, got trail") but recoverable -- the
+// malformed escape is dropped and scanning of the rest of the string
+// continues rather than aborting the token.
+TEST_F(LexerTest, String_UnicodeLoneSurrogateTrail_Recovers) {
+    auto t = Tokenize("\"\\uDE00ok\"\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_EQ(t[0].str, "ok");
+    EXPECT_GT(num_parse_error, 0);
+}
+
+// A lead surrogate with no following "\u..." trail: reported as "Missing
+// surrogate trail" but likewise recoverable.
+TEST_F(LexerTest, String_UnicodeMissingSurrogateTrail_Recovers) {
+    auto t = Tokenize("\"\\uD800ok\"\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_EQ(t[0].str, "ok");
+    EXPECT_GT(num_parse_error, 0);
+}
+
+// A backslash immediately followed by a real newline inside a string is a
+// line continuation: the newline is swallowed entirely (not copied, not
+// even as a literal '\n'), only current_line/total_lines advance.
+TEST_F(LexerTest, String_LineContinuation_BackslashNewlineSuppressed) {
+    auto t = Tokenize("\"abc\\\ndef\"\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].str, "abcdef");
+}
+
+// parseStringLiteral() copies into a small scratch buffer first (255 bytes
+// per its internal chunking), then spills into a second, yytext-based loop
+// once that's exhausted. A string long enough to cross that boundary
+// exercises the handoff between the two loops and the final
+// scratch_large_alloc() reassembly.
+TEST_F(LexerTest, String_LongRoundTrip_CrossesScratchBoundary) {
+    std::string body(300, 'x');
+    auto t = Tokenize("\"" + body + "\"\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_EQ(t[0].str, body);
+}
+
+TEST_F(LexerTest, String_UnterminatedEOF_Error) {
+    auto t = Tokenize("\"unterminated\n");
+    EXPECT_TRUE(t.empty());
+    EXPECT_GT(num_parse_error, 0);
+}
+
+TEST_F(LexerTest, String_InvalidUtf8Byte_Error) {
+    std::string src = "\"";
+    src += static_cast<char>(0xFF);  // not a valid UTF-8 lead/continuation byte
+    src += "\"\n";
+    auto t = Tokenize(src);
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, YYerror);
+    EXPECT_GT(num_parse_error, 0);
+}
+
 // ============================================================================
-// 8. Character literals
+// 3. Character literals
 // ============================================================================
 
 TEST_F(LexerTest, Char_Simple) {
@@ -359,181 +400,141 @@ TEST_F(LexerTest, Char_QuoteEscape) {
     EXPECT_EQ(t[0].number, '\'');
 }
 
-// ============================================================================
-// 9. Arithmetic operators
-// ============================================================================
-
-TEST_F(LexerTest, Op_Plus)  { EXPECT_EQ(Tokenize("+\n")[0].kind, '+'); }
-TEST_F(LexerTest, Op_Minus) { EXPECT_EQ(Tokenize("-\n")[0].kind, '-'); }
-TEST_F(LexerTest, Op_Star)  { EXPECT_EQ(Tokenize("*\n")[0].kind, '*'); }
-TEST_F(LexerTest, Op_Slash) { EXPECT_EQ(Tokenize("/\n")[0].kind, '/'); }
-TEST_F(LexerTest, Op_Mod)   { EXPECT_EQ(Tokenize("%\n")[0].kind, '%'); }
-TEST_F(LexerTest, Op_Caret) { EXPECT_EQ(Tokenize("^\n")[0].kind, '^'); }
-TEST_F(LexerTest, Op_Amp)   { EXPECT_EQ(Tokenize("&\n")[0].kind, '&'); }
-TEST_F(LexerTest, Op_Pipe)  { EXPECT_EQ(Tokenize("|\n")[0].kind, '|'); }
-TEST_F(LexerTest, Op_Tilde) { EXPECT_EQ(Tokenize("~\n")[0].kind, '~'); }
-
-// ============================================================================
-// 10. Compound assignment operators
-// ============================================================================
-
-TEST_F(LexerTest, Op_PlusEq)  { EXPECT_EQ(Tokenize("+=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_MinusEq) { EXPECT_EQ(Tokenize("-=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_StarEq)  { EXPECT_EQ(Tokenize("*=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_SlashEq) { EXPECT_EQ(Tokenize("/=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_ModEq)   { EXPECT_EQ(Tokenize("%=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_CaretEq) { EXPECT_EQ(Tokenize("^=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_AmpEq)   { EXPECT_EQ(Tokenize("&=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_PipeEq)  { EXPECT_EQ(Tokenize("|=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_LshEq)   { EXPECT_EQ(Tokenize("<<=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_RshEq)   { EXPECT_EQ(Tokenize(">>=\n")[0].kind, L_ASSIGN); }
-
-// ============================================================================
-// 11. Logical / short-circuit operators
-// ============================================================================
-
-TEST_F(LexerTest, Op_LandEq) { EXPECT_EQ(Tokenize("&&=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_LorEq)  { EXPECT_EQ(Tokenize("||=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_Land)   { EXPECT_EQ(Tokenize("&&\n")[0].kind, L_LAND); }
-TEST_F(LexerTest, Op_Lor)    { EXPECT_EQ(Tokenize("||\n")[0].kind, L_LOR); }
-
-// ============================================================================
-// 12. Comparison operators
-// ============================================================================
-
-TEST_F(LexerTest, Op_Eq) { EXPECT_EQ(Tokenize("==\n")[0].kind, L_EQ); }
-TEST_F(LexerTest, Op_Ne) { EXPECT_EQ(Tokenize("!=\n")[0].kind, L_NE); }
-TEST_F(LexerTest, Op_Lt) { EXPECT_EQ(Tokenize("<\n")[0].kind,  '<'); }
-TEST_F(LexerTest, Op_Gt) { EXPECT_EQ(Tokenize(">\n")[0].kind,  L_ORDER); }
-TEST_F(LexerTest, Op_Le) { EXPECT_EQ(Tokenize("<=\n")[0].kind, L_ORDER); }
-TEST_F(LexerTest, Op_Ge) { EXPECT_EQ(Tokenize(">=\n")[0].kind, L_ORDER); }
-
-// ============================================================================
-// 13. Other operators
-// ============================================================================
-
-TEST_F(LexerTest, Op_Inc)        { EXPECT_EQ(Tokenize("++\n")[0].kind, L_INC); }
-TEST_F(LexerTest, Op_Dec)        { EXPECT_EQ(Tokenize("--\n")[0].kind, L_DEC); }
-TEST_F(LexerTest, Op_Arrow)      { EXPECT_EQ(Tokenize("->\n")[0].kind, L_ARROW); }
-TEST_F(LexerTest, Op_Range)      { EXPECT_EQ(Tokenize("..\n")[0].kind, L_RANGE); }
-TEST_F(LexerTest, Op_DotDotDot)  { EXPECT_EQ(Tokenize("...\n")[0].kind, L_DOT_DOT_DOT); }
-TEST_F(LexerTest, Op_ColonColon) { EXPECT_EQ(Tokenize("::\n")[0].kind, L_COLON_COLON); }
-TEST_F(LexerTest, Op_NullishEq)  { EXPECT_EQ(Tokenize("?\?=\n")[0].kind, L_ASSIGN); }
-TEST_F(LexerTest, Op_Nullish)    { EXPECT_EQ(Tokenize("?\?\n")[0].kind, L_QUESTION_QUESTION); }
-
-// ============================================================================
-// 14. Assignment
-// ============================================================================
-
-TEST_F(LexerTest, Op_Assign) {
-    auto t = Tokenize("=\n");
+// '\777' (511 decimal) overflows a byte: falls back to 'x' with a warning
+// rather than truncating/wrapping.
+TEST_F(LexerTest, Char_OctalOverflow_FallsBackToX) {
+    auto t = Tokenize("'\\777'\n");
     ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_ASSIGN);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 'x');
+}
+
+// '\8' -- '8'/'9' aren't valid octal digits. Documented deviation from the
+// pre-Flex hand-written scanner (see plans/flex-lexer-migration.md): this
+// reports the error directly instead of replicating the original's
+// incidental strtoll-consumes-nothing fallthrough. Still a real error.
+TEST_F(LexerTest, Char_InvalidOctalDigit_Error) {
+    auto t = Tokenize("'\\8'\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 0);
+    EXPECT_GT(num_parse_error, 0);
+}
+
+// '\xFFFF' overflows a byte via hex digits (the hex-escape pattern accepts
+// an unbounded digit run) -- same 'x'-fallback-with-warning behavior as the
+// octal overflow case, different code path.
+TEST_F(LexerTest, Char_HexOverflow_FallsBackToX) {
+    auto t = Tokenize("'\\xFFFF'\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 'x');
+}
+
+// '\x' immediately followed by the closing quote (no hex digits at all)
+// falls back to the literal 'x' character with a warning, rather than
+// erroring outright.
+TEST_F(LexerTest, Char_BareHexEscapeNoDigits) {
+    auto t = Tokenize("'\\x'\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 'x');
+}
+
+// 'ab' -- more than one body character. The first char closes SC_CHAR_BODY,
+// then the second fails the required closing quote in SC_CHAR_CLOSE.
+TEST_F(LexerTest, Char_TooManyChars_Error) {
+    auto t = Tokenize("'ab'\n");
+    ASSERT_FALSE(t.empty());
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 0);
+    EXPECT_GT(num_parse_error, 0);
+}
+
+// EOF before a closing quote is ever seen.
+TEST_F(LexerTest, Char_UnterminatedEOF_Error) {
+    auto t = Tokenize("'a");
+    ASSERT_FALSE(t.empty());
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_GT(num_parse_error, 0);
 }
 
 // ============================================================================
-// 15. Punctuation
+// 4. Operators, punctuation, keywords, identifiers — mechanical single-shape
+//    tokens, covered by table-driven tests rather than one TEST_F apiece.
 // ============================================================================
 
-TEST_F(LexerTest, Punct_OpenParen)    { EXPECT_EQ(Tokenize("(\n")[0].kind, '('); }
-TEST_F(LexerTest, Punct_CloseParen)   { EXPECT_EQ(Tokenize(")\n")[0].kind, ')'); }
-TEST_F(LexerTest, Punct_OpenBrace)    { EXPECT_EQ(Tokenize("{\n")[0].kind, '{'); }
-TEST_F(LexerTest, Punct_CloseBrace)   { EXPECT_EQ(Tokenize("}\n")[0].kind, '}'); }
-TEST_F(LexerTest, Punct_OpenBracket)  { EXPECT_EQ(Tokenize("[\n")[0].kind, '['); }
-TEST_F(LexerTest, Punct_CloseBracket) { EXPECT_EQ(Tokenize("]\n")[0].kind, ']'); }
-TEST_F(LexerTest, Punct_Semicolon)    { EXPECT_EQ(Tokenize(";\n")[0].kind, ';'); }
-TEST_F(LexerTest, Punct_Comma)        { EXPECT_EQ(Tokenize(",\n")[0].kind, ','); }
-TEST_F(LexerTest, Punct_Colon)        { EXPECT_EQ(Tokenize(":\n")[0].kind, ':'); }
-TEST_F(LexerTest, Punct_Question)     { EXPECT_EQ(Tokenize("?\n")[0].kind, '?'); }
-TEST_F(LexerTest, Punct_Not)          { EXPECT_EQ(Tokenize("!\n")[0].kind, L_NOT); }
-TEST_F(LexerTest, Punct_Lsh)          { EXPECT_EQ(Tokenize("<<\n")[0].kind, L_LSH); }
-TEST_F(LexerTest, Punct_Rsh)          { EXPECT_EQ(Tokenize(">>\n")[0].kind, L_RSH); }
-
-// ============================================================================
-// 16. Keywords
-// ============================================================================
-
-TEST_F(LexerTest, Keyword_Int) {
-    auto t = Tokenize("int\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
+TEST_F(LexerTest, Operators_Table) {
+    struct Case { const char* src; int kind; };
+    static const Case cases[] = {
+        // Arithmetic / bitwise
+        {"+\n", '+'}, {"-\n", '-'}, {"*\n", '*'}, {"/\n", '/'}, {"%\n", '%'},
+        {"^\n", '^'}, {"&\n", '&'}, {"|\n", '|'}, {"~\n", '~'},
+        // Compound assignment
+        {"+=\n", L_ASSIGN}, {"-=\n", L_ASSIGN}, {"*=\n", L_ASSIGN}, {"/=\n", L_ASSIGN},
+        {"%=\n", L_ASSIGN}, {"^=\n", L_ASSIGN}, {"&=\n", L_ASSIGN}, {"|=\n", L_ASSIGN},
+        {"<<=\n", L_ASSIGN}, {">>=\n", L_ASSIGN}, {"&&=\n", L_ASSIGN}, {"||=\n", L_ASSIGN},
+        {"?\?=\n", L_ASSIGN}, {"=\n", L_ASSIGN},
+        // Logical / short-circuit
+        {"&&\n", L_LAND}, {"||\n", L_LOR}, {"?\?\n", L_QUESTION_QUESTION}, {"!\n", L_NOT},
+        // Comparison
+        {"==\n", L_EQ}, {"!=\n", L_NE}, {"<\n", '<'}, {">\n", L_ORDER},
+        {"<=\n", L_ORDER}, {">=\n", L_ORDER},
+        // Other multi-char operators
+        {"++\n", L_INC}, {"--\n", L_DEC}, {"->\n", L_ARROW}, {"..\n", L_RANGE},
+        {"...\n", L_DOT_DOT_DOT}, {"::\n", L_COLON_COLON}, {"<<\n", L_LSH}, {">>\n", L_RSH},
+    };
+    for (auto& c : cases) {
+        auto t = Tokenize(c.src);
+        ASSERT_EQ(t.size(), 1u) << c.src;
+        EXPECT_EQ(t[0].kind, c.kind) << c.src;
+    }
 }
 
-TEST_F(LexerTest, Keyword_String) {
-    auto t = Tokenize("string\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
+TEST_F(LexerTest, Punctuation_Table) {
+    struct Case { const char* src; int kind; };
+    static const Case cases[] = {
+        {"(\n", '('}, {")\n", ')'}, {"{\n", '{'}, {"}\n", '}'},
+        {"[\n", '['}, {"]\n", ']'}, {";\n", ';'}, {",\n", ','},
+        {":\n", ':'}, {"?\n", '?'}, {".\n", L_DOT},
+    };
+    for (auto& c : cases) {
+        auto t = Tokenize(c.src);
+        ASSERT_EQ(t.size(), 1u) << c.src;
+        EXPECT_EQ(t[0].kind, c.kind) << c.src;
+    }
 }
 
-TEST_F(LexerTest, Keyword_Float) {
-    auto t = Tokenize("float\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
+TEST_F(LexerTest, Keywords_Table) {
+    struct Case { const char* src; int kind; };
+    static const Case cases[] = {
+        {"int\n", L_BASIC_TYPE}, {"string\n", L_BASIC_TYPE}, {"float\n", L_BASIC_TYPE},
+        {"object\n", L_BASIC_TYPE}, {"mapping\n", L_BASIC_TYPE}, {"mixed\n", L_BASIC_TYPE},
+        {"void\n", L_BASIC_TYPE},
+        {"if\n", L_IF}, {"else\n", L_ELSE}, {"for\n", L_FOR}, {"foreach\n", L_FOREACH},
+        {"while\n", L_WHILE}, {"do\n", L_DO}, {"switch\n", L_SWITCH}, {"case\n", L_CASE},
+        {"default\n", L_DEFAULT}, {"break\n", L_BREAK}, {"continue\n", L_CONTINUE},
+        {"return\n", L_RETURN}, {"inherit\n", L_INHERIT},
+    };
+    for (auto& c : cases) {
+        auto t = Tokenize(c.src);
+        ASSERT_EQ(t.size(), 1u) << c.src;
+        EXPECT_EQ(t[0].kind, c.kind) << c.src;
+    }
 }
 
-TEST_F(LexerTest, Keyword_Object) {
-    auto t = Tokenize("object\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
-}
-
-TEST_F(LexerTest, Keyword_Mapping) {
-    auto t = Tokenize("mapping\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
-}
-
-TEST_F(LexerTest, Keyword_Mixed) {
-    auto t = Tokenize("mixed\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
-}
-
-TEST_F(LexerTest, Keyword_Void) {
-    auto t = Tokenize("void\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
-}
-
-TEST_F(LexerTest, Keyword_If)       { EXPECT_EQ(Tokenize("if\n")[0].kind, L_IF); }
-TEST_F(LexerTest, Keyword_Else)     { EXPECT_EQ(Tokenize("else\n")[0].kind, L_ELSE); }
-TEST_F(LexerTest, Keyword_For)      { EXPECT_EQ(Tokenize("for\n")[0].kind, L_FOR); }
-TEST_F(LexerTest, Keyword_Foreach)  { EXPECT_EQ(Tokenize("foreach\n")[0].kind, L_FOREACH); }
-TEST_F(LexerTest, Keyword_While)    { EXPECT_EQ(Tokenize("while\n")[0].kind, L_WHILE); }
-TEST_F(LexerTest, Keyword_Do)       { EXPECT_EQ(Tokenize("do\n")[0].kind, L_DO); }
-TEST_F(LexerTest, Keyword_Switch)   { EXPECT_EQ(Tokenize("switch\n")[0].kind, L_SWITCH); }
-TEST_F(LexerTest, Keyword_Case)     { EXPECT_EQ(Tokenize("case\n")[0].kind, L_CASE); }
-TEST_F(LexerTest, Keyword_Default)  { EXPECT_EQ(Tokenize("default\n")[0].kind, L_DEFAULT); }
-TEST_F(LexerTest, Keyword_Break)    { EXPECT_EQ(Tokenize("break\n")[0].kind, L_BREAK); }
-TEST_F(LexerTest, Keyword_Continue) { EXPECT_EQ(Tokenize("continue\n")[0].kind, L_CONTINUE); }
-TEST_F(LexerTest, Keyword_Return)   { EXPECT_EQ(Tokenize("return\n")[0].kind, L_RETURN); }
-TEST_F(LexerTest, Keyword_Inherit)  { EXPECT_EQ(Tokenize("inherit\n")[0].kind, L_INHERIT); }
-
-// ============================================================================
-// 17. Identifiers
-// ============================================================================
-
-TEST_F(LexerTest, Ident_Simple) {
-    auto t = Tokenize("foo\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_IDENTIFIER);
-    EXPECT_EQ(t[0].text, "foo");
-}
-
-TEST_F(LexerTest, Ident_Leading_Underscore) {
-    auto t = Tokenize("_bar\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_IDENTIFIER);
-}
-
-TEST_F(LexerTest, Ident_With_Digits) {
-    auto t = Tokenize("abc123\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_IDENTIFIER);
+TEST_F(LexerTest, Identifiers_Table) {
+    struct Case { const char* src; };
+    static const Case cases[] = { {"foo\n"}, {"_bar\n"}, {"abc123\n"} };
+    for (auto& c : cases) {
+        auto t = Tokenize(c.src);
+        ASSERT_EQ(t.size(), 1u) << c.src;
+        EXPECT_EQ(t[0].kind, L_IDENTIFIER) << c.src;
+    }
 }
 
 // ============================================================================
-// 18. Comments
+// 5. Comments
 // ============================================================================
 
 TEST_F(LexerTest, Comment_Block_Ignored) {
@@ -564,40 +565,50 @@ TEST_F(LexerTest, Comment_LineComment_DoesNotConsumeNextLine) {
     EXPECT_EQ(t[1].number, 2);
 }
 
-// ============================================================================
-// 19. Whitespace handling
-// ============================================================================
-
-TEST_F(LexerTest, Whitespace_Space_Ignored) {
-    auto t = Tokenize("   42\n");
+// A literal "/*" inside a block comment just warns ("/* found in comment.")
+// -- FluffOS doesn't support nested comments, the first "*/" still closes
+// it -- but must not error or desync subsequent scanning.
+TEST_F(LexerTest, Comment_NestedSlashStarInsideBlock_Warning) {
+    auto t = Tokenize("/* outer /* inner */ 42\n");
     ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
     EXPECT_EQ(t[0].number, 42);
 }
 
-TEST_F(LexerTest, Whitespace_CarriageReturn_Ignored) {
-    auto t = Tokenize("1\r\n2\n");
-    ASSERT_EQ(t.size(), 2u);
-    EXPECT_EQ(t[0].number, 1);
-    EXPECT_EQ(t[1].number, 2);
-}
-
-TEST_F(LexerTest, Whitespace_Newlines_Advance_Line) {
-    auto t = Tokenize("1\n2\n");
-    ASSERT_EQ(t.size(), 2u);
-    EXPECT_EQ(t[0].kind, L_NUMBER);
-    EXPECT_EQ(t[1].kind, L_NUMBER);
-}
-
-TEST_F(LexerTest, Whitespace_MultipleTokensOnOneLine) {
-    auto t = Tokenize("1 + 2\n");
-    ASSERT_EQ(t.size(), 3u);
-    EXPECT_EQ(t[0].number, 1);
-    EXPECT_EQ(t[1].kind, '+');
-    EXPECT_EQ(t[2].number, 2);
+TEST_F(LexerTest, Comment_UnterminatedBlock_EOF_Error) {
+    auto t = Tokenize("/* unterminated\n");
+    EXPECT_TRUE(t.empty());
+    EXPECT_GT(num_parse_error, 0);
 }
 
 // ============================================================================
-// 20. Heredoc — text block (@TERM)
+// 6. Whitespace handling
+// ============================================================================
+
+TEST_F(LexerTest, Whitespace_Table) {
+    {
+        auto t = Tokenize("   42\n");
+        ASSERT_EQ(t.size(), 1u);
+        EXPECT_EQ(t[0].number, 42);
+    }
+    {
+        // \r must be silently dropped, not counted as a line/token boundary.
+        auto t = Tokenize("1\r\n2\n");
+        ASSERT_EQ(t.size(), 2u);
+        EXPECT_EQ(t[0].number, 1);
+        EXPECT_EQ(t[1].number, 2);
+    }
+    {
+        auto t = Tokenize("1 + 2\n");
+        ASSERT_EQ(t.size(), 3u);
+        EXPECT_EQ(t[0].number, 1);
+        EXPECT_EQ(t[1].kind, '+');
+        EXPECT_EQ(t[2].number, 2);
+    }
+}
+
+// ============================================================================
+// 7. Heredocs (@TERM text blocks, @@TERM array blocks)
 // ============================================================================
 
 TEST_F(LexerTest, Heredoc_Text_SingleLine) {
@@ -613,8 +624,39 @@ TEST_F(LexerTest, Heredoc_Text_MultiLine) {
     EXPECT_EQ(t[0].kind, L_STRING);
 }
 
+// "@@TERM ... TERM" (Robocoder's array-of-lines form) lands on a literal
+// "({" and re-enters the top-level scanner to produce a full array
+// expression's worth of tokens, not a single string.
+TEST_F(LexerTest, Heredoc_Array) {
+    auto t = Tokenize("@@END\nfirst\nsecond\nEND\n");
+    ASSERT_FALSE(t.empty());
+    EXPECT_EQ(t[0].kind, L_ARRAY_OPEN);
+    bool found_first = false;
+    for (auto& tok : t) {
+        if (tok.kind == L_STRING && tok.str == "first") found_first = true;
+    }
+    EXPECT_TRUE(found_first);
+}
+
+// "@" with no valid terminator identifier before the newline: get_terminator()
+// reports an empty terminator, which is an error, but scanning recovers and
+// resumes with the very next line as ordinary top-level source.
+TEST_F(LexerTest, Heredoc_IllegalTerminator_Recovers) {
+    auto t = Tokenize("@\n1\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 1);
+    EXPECT_GT(num_parse_error, 0);
+}
+
+TEST_F(LexerTest, Heredoc_UnterminatedEOF_Error) {
+    auto t = Tokenize("@END\nbody with no terminator line\n");
+    EXPECT_TRUE(t.empty());
+    EXPECT_GT(num_parse_error, 0);
+}
+
 // ============================================================================
-// 21. Pragmas (should not produce tokens, just set flags)
+// 8. Pragmas and '#line'/'#' directives
 // ============================================================================
 
 TEST_F(LexerTest, Pragma_StrictTypes) {
@@ -630,50 +672,34 @@ TEST_F(LexerTest, Pragma_NoWarnings) {
     EXPECT_EQ(t[0].kind, L_NUMBER);
 }
 
-// ============================================================================
-// 22. Dot operator
-// ============================================================================
-
-TEST_F(LexerTest, Op_Dot) {
-    auto t = Tokenize(".\n");
-    ASSERT_EQ(t.size(), 1u);
-    EXPECT_EQ(t[0].kind, L_DOT);
+TEST_F(LexerTest, Pragma_Unknown_Recovers) {
+    // An unrecognized pragma name just warns and is otherwise ignored.
+    auto t = Tokenize("#pragma totally_bogus_option\n42\n");
+    ASSERT_GE(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 42);
 }
 
-// ============================================================================
-// 23. Multi-token expression
-// ============================================================================
-
-TEST_F(LexerTest, Expr_IntVarDecl) {
-    auto t = Tokenize("int x = 42;\n");
-    ASSERT_EQ(t.size(), 5u);
-    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
-    EXPECT_EQ(t[1].kind, L_IDENTIFIER);
-    EXPECT_EQ(t[2].kind, L_ASSIGN);
-    EXPECT_EQ(t[3].kind, L_NUMBER);
-    EXPECT_EQ(t[3].number, 42);
-    EXPECT_EQ(t[4].kind, ';');
-}
-
-TEST_F(LexerTest, Expr_FunctionCall) {
-    auto t = Tokenize("foo(1, 2)\n");
-    ASSERT_EQ(t.size(), 6u);
-    EXPECT_EQ(t[0].kind, L_IDENTIFIER);
-    EXPECT_EQ(t[1].kind, '(');
-    EXPECT_EQ(t[2].kind, L_NUMBER);
-    EXPECT_EQ(t[3].kind, ',');
-    EXPECT_EQ(t[4].kind, L_NUMBER);
-    EXPECT_EQ(t[5].kind, ')');
-}
-
-TEST_F(LexerTest, Expr_Comparison) {
-    auto t = Tokenize("a == b\n");
+// A '#' NOT at the start of a line isn't a directive at all -- it falls
+// through to the generic "illegal character" catch-all instead of being
+// parsed as '#pragma'/'#line'.
+TEST_F(LexerTest, Directive_HashNotAtLineStart_Illegal) {
+    auto t = Tokenize("1 #foo\n");
     ASSERT_EQ(t.size(), 3u);
-    EXPECT_EQ(t[1].kind, L_EQ);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[1].kind, ' ');
+    EXPECT_EQ(t[2].kind, L_IDENTIFIER);
+}
+
+TEST_F(LexerTest, Directive_Line_UpdatesCurrentLine) {
+    Tokenize("#line 100\nint x;\n");
+    // "#line 100" sets current_line to 99 (line_num - 1); the newline that
+    // follows it and the newline ending "int x;" each advance it by one.
+    EXPECT_EQ(current_line, 101);
 }
 
 // ============================================================================
-// 25. Compound '(' tokens & function pointers (Phase 6 native conversion)
+// 9. '(' compound tokens & function pointers
 // ============================================================================
 
 TEST_F(LexerTest, Paren_ArrayOpen) {
@@ -683,7 +709,8 @@ TEST_F(LexerTest, Paren_ArrayOpen) {
 }
 
 TEST_F(LexerTest, Paren_ArrayOpen_WithWhitespace) {
-    // whitespace between '(' and '{' is allowed outside WOMBLES dialect mode
+    // whitespace between '(' and '{' is always allowed (the strict "wombles"
+    // dialect that used to forbid this was removed from the driver).
     auto t = Tokenize("(  {\n 1 })\n");
     ASSERT_FALSE(t.empty());
     EXPECT_EQ(t[0].kind, L_ARRAY_OPEN);
@@ -728,8 +755,76 @@ TEST_F(LexerTest, FunctionPointer_AnonymousOpen_NoLeadingSpace) {
     EXPECT_EQ(t[1].kind, L_PARAMETER);
 }
 
+// $0 (index < 1): reported as an error, but the lexer still returns
+// L_PARAMETER (with the out-of-range value) rather than aborting the token
+// stream, so the parser can keep going and report further errors.
+TEST_F(LexerTest, FunctionPointer_ParamZero_Error) {
+    auto t = Tokenize("(: $0 :)\n");
+    ASSERT_GE(t.size(), 2u);
+    EXPECT_EQ(t[0].kind, L_FUNCTION_OPEN);
+    EXPECT_EQ(t[1].kind, L_PARAMETER);
+    EXPECT_EQ(t[1].number, -1);
+    EXPECT_GT(num_parse_error, 0);
+}
+
+// $256 -> index 255, past the 255-parameter limit.
+TEST_F(LexerTest, FunctionPointer_ParamTooLarge_Error) {
+    auto t = Tokenize("(: $256 :)\n");
+    ASSERT_GE(t.size(), 2u);
+    EXPECT_EQ(t[0].kind, L_FUNCTION_OPEN);
+    EXPECT_EQ(t[1].kind, L_PARAMETER);
+    EXPECT_EQ(t[1].number, 255);
+    EXPECT_GT(num_parse_error, 0);
+}
+
+TEST_F(LexerTest, FunctionPointer_DollarOutsideContext_Error) {
+    auto t = Tokenize("$1\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, YYerror);
+    EXPECT_GT(num_parse_error, 0);
+}
+
+TEST_F(LexerTest, FunctionPointer_BareDollarOutsideContext_Error) {
+    auto t = Tokenize("$\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, YYerror);
+    EXPECT_GT(num_parse_error, 0);
+}
+
 // ============================================================================
-// 24. Large input — ring-buffer refill stress test (Phase 5 preview)
+// 10. Multi-token expressions — end-to-end sanity across several rules
+// ============================================================================
+
+TEST_F(LexerTest, Expr_IntVarDecl) {
+    auto t = Tokenize("int x = 42;\n");
+    ASSERT_EQ(t.size(), 5u);
+    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
+    EXPECT_EQ(t[1].kind, L_IDENTIFIER);
+    EXPECT_EQ(t[2].kind, L_ASSIGN);
+    EXPECT_EQ(t[3].kind, L_NUMBER);
+    EXPECT_EQ(t[3].number, 42);
+    EXPECT_EQ(t[4].kind, ';');
+}
+
+TEST_F(LexerTest, Expr_FunctionCall) {
+    auto t = Tokenize("foo(1, 2)\n");
+    ASSERT_EQ(t.size(), 6u);
+    EXPECT_EQ(t[0].kind, L_IDENTIFIER);
+    EXPECT_EQ(t[1].kind, '(');
+    EXPECT_EQ(t[2].kind, L_NUMBER);
+    EXPECT_EQ(t[3].kind, ',');
+    EXPECT_EQ(t[4].kind, L_NUMBER);
+    EXPECT_EQ(t[5].kind, ')');
+}
+
+TEST_F(LexerTest, Expr_Comparison) {
+    auto t = Tokenize("a == b\n");
+    ASSERT_EQ(t.size(), 3u);
+    EXPECT_EQ(t[1].kind, L_EQ);
+}
+
+// ============================================================================
+// 11. Large input — ring-buffer refill stress test
 // ============================================================================
 
 TEST_F(LexerTest, LargeFile_RingBufferRefill) {

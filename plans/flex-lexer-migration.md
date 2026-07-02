@@ -55,7 +55,7 @@ AFTER (Phase 6):
 | 3 | Operators, punctuation, whitespace, comments → Flex | `lex.l`, `lex.cc` | ✅ done |
 | 4 | Numeric literals, identifiers → Flex natively; string/char literals/`$N` params → Flex-triggered but algorithm untouched (`lex_string.cc` extraction NOT done, see Phase 4 deviation notes) | `lex.l`, `lex.cc` | ✅ done (245 tests) |
 | 5 | `YY_INPUT` (already wired in Phase 3, ahead of schedule), `'('`, heredocs, `#pragma`/`#line`, EOF/include-stack → Flex-triggered; `yylex_inner()` and its dispatch loop deleted entirely | `lex.l`, `lex.cc` | ✅ done (245 tests) |
-| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`, `lex.h` | ✅ done (254 tests) |
+| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`, `lex.h` | ✅ done (254 tests); follow-up: WOMBLES + WARN_TAB configs removed, `test_lexer.cc` consolidated to 67 higher-signal tests |
 | 7 | Split `lex.cc` into `lex_helpers.cc`/`lex_string.cc`, sanitizer-clean build, Flex-absent fallback test — `lex.cc` itself no longer needs deleting, it's already just standalone helper functions with no dispatch loop | `lex.cc`, `lex_helpers.cc/h` (new), `lex_string.cc/h` (new) | ⏳ not started |
 
 > `YY_INPUT` and the buffer-synchronization machinery (`DEFER_TO_LEGACY_SCANNER`,
@@ -947,6 +947,42 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 >   mudlib `-ftest` boot with no new warnings. Net effect: the `'('`
 >   compound-token rules in `lex.l` are now unconditionally native with no
 >   remaining runtime-config branch.
+> - **Second post-Phase-6 follow-up: WARN_TAB removed the same way.** The
+>   `warn tab` config (a warning-only `\t` check) was retired using the
+>   identical pattern: `__RC_WARN_TAB__` → placeholder `__RC_INT_29__` in
+>   `runtime_config.h`, dropped from `rc.cc`'s `INT_FLAGS[]`, an obsolete-line
+>   `scan_config_line("warn tab : %d\n", tmp, K_WARN_FOUND)` added, `warn tab`
+>   dropped from `testsuite/etc/config.test`/`src/Config.example`, docs
+>   regenerated. In `lex.l` this collapsed the standalone `\t` rule into the
+>   existing whitespace-ignore rule (`[ \f\v\r]` → `[ \t\f\v\r]`), removing
+>   the last `CONFIG_INT()` branch from the whitespace/comment section of the
+>   scanner.
+> - **Test-file quality pass (`test_lexer.cc`).** Reworked alongside the
+>   above: mechanical single-shape tokens (single/double-char operators,
+>   punctuation, reserved words, plain identifiers) were consolidated from
+>   one `TEST_F` per token into a handful of table-driven tests, since Flex
+>   matches each with a literal-string-pattern-and-return with essentially
+>   one shared failure mode per table. That freed up room to add real
+>   coverage for corners that had none before: WOMBLES-era whitespace
+>   handling is gone so those cases were dropped entirely; new tests added
+>   for Unicode surrogate-pair decoding (`😀` → 😀) and its two
+>   malformed-surrogate recovery paths, the scratch-buffer-boundary crossing
+>   in `parseStringLiteral()` (a 300-byte string, past its 255-byte first
+>   loop), string line-continuation, `$0`/`$256`/bare-`$`-outside-context
+>   function-pointer-parameter errors, char-literal octal/hex overflow and
+>   the `\8`/`\9` deviation, heredoc array form (`@@TERM`) and illegal-
+>   terminator recovery, nested `/* /* */` comment warnings vs. genuine
+>   unterminated-comment/string/heredoc EOF errors, a `#` not at line start,
+>   and a `#line` directive's effect on `current_line`. All of these lean on
+>   `lexerror()`/`yyerror()` logging and returning rather than longjmp'ing
+>   (confirmed via `compiler.cc`'s `yyerror()` — no `setjmp`/`longjmp`
+>   anywhere in this path), and on `num_parse_error` being reset to 0 at the
+>   top of every `Tokenize()` call, so tests just assert `num_parse_error >
+>   0` after a deliberately malformed source rather than needing any
+>   exception harness. Net effect: registered `lexer_tests` case count went
+>   from 254 down to 67 (fewer, higher-signal `TEST_F`s — several of those
+>   still run multiple table rows internally), all passing, with genuinely
+>   more code-path coverage than before.
 > - *Accidental, caught before landing:* an early draft's comment for the
 >   `[^\\]` raw-byte rule used backtick-quoted C-snippets containing literal
 >   `{ }` and an adjacent `''` — Flex's brace-matching scanner for action
