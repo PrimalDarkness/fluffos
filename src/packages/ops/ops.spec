@@ -64,6 +64,8 @@ operator void_add_eq, void_assign, void_assign_local;
 operator add, subtract, multiply, divide, mod, and, or, xor, lsh, rsh;
 operator not, negate, compl;
 
+operator template_coerce;
+
 operator function_constructor;
 operator simul_efun;
 

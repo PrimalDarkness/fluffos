@@ -170,6 +170,10 @@ void rule_sscanf(parse_node_t **result, parse_node_t *expr1, parse_node_t *expr2
 void rule_parse_command(parse_node_t **result, parse_node_t *expr1, parse_node_t *expr2, parse_node_t *expr3, parse_node_t *lvalue_list);
 void rule_time_expression(parse_node_t **result, parse_node_t *expr_or_block, LPC_INT saved_context);
 void rule_string(parse_node_t **result, char *str);
+void rule_string_like_concat(parse_node_t **result, parse_node_t *left, parse_node_t *right);
+void rule_template_literal(parse_node_t **result, char *head, parse_node_t *expr, parse_node_t *rest);
+void rule_template_parts_tail(parse_node_t **result, char *tail);
+void rule_template_parts_middle(parse_node_t **result, char *mid, parse_node_t *expr, parse_node_t *rest);
 LPC_INT rule_efun_override(char *identifier);
 LPC_INT rule_efun_override_new();
 LPC_INT rule_functional_open(LPC_INT val);

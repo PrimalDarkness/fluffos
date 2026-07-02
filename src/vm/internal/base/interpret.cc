@@ -3692,6 +3692,47 @@ void eval_instruction(char *p) {
           *sp = const0;
         }
         break;
+      case F_TEMPLATE_COERCE: {
+        /* Coerce top-of-stack value to string for template literal
+         * interpolation. Strings pass through as-is; ints print in decimal;
+         * floats use %g (strips trailing zeros); anything else falls back
+         * to the same LPC literal representation sprintf's %O uses. */
+        switch (sp->type) {
+          case T_STRING:
+            break;
+          case T_NUMBER: {
+            char buff[100];
+            sprintf(buff, "%" LPC_INT_FMTSTR_P, sp->u.number);
+            sp->type = T_STRING;
+            sp->subtype = STRING_MALLOC;
+            sp->u.string = string_copy(buff, "F_TEMPLATE_COERCE");
+            break;
+          }
+          case T_REAL: {
+            char buff[400];
+            sprintf(buff, "%g", sp->u.real);
+            sp->type = T_STRING;
+            sp->subtype = STRING_MALLOC;
+            sp->u.string = string_copy(buff, "F_TEMPLATE_COERCE");
+            break;
+          }
+          default: {
+            outbuffer_t outbuf;
+            outbuf_zero(&outbuf);
+            svalue_to_string(sp, &outbuf, 0, 0, 1);
+            outbuf_fix(&outbuf);
+            free_svalue(sp, "F_TEMPLATE_COERCE");
+            sp->type = T_STRING;
+            sp->subtype = STRING_MALLOC;
+            sp->u.string = string_copy(outbuf.buffer ? outbuf.buffer : "", "F_TEMPLATE_COERCE");
+            if (outbuf.buffer) {
+              FREE(outbuf.buffer);
+            }
+            break;
+          }
+        }
+        break;
+      }
       case F_OR:
         f_or();
         break;

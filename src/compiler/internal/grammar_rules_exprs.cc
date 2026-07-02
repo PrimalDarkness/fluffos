@@ -67,6 +67,33 @@ void rule_string(parse_node_t **result, char *str) {
   scratch_free(str);
 }
 
+void rule_string_like_concat(parse_node_t **result, parse_node_t *left, parse_node_t *right) {
+  CREATE_BINARY_OP(*result, F_ADD, TYPE_STRING, left, right);
+}
+
+void rule_template_literal(parse_node_t **result, char *head, parse_node_t *expr, parse_node_t *rest) {
+  parse_node_t *head_node, *coerced, *tmp;
+  CREATE_STRING(head_node, head);
+  scratch_free(head);
+  CREATE_UNARY_OP(coerced, F_TEMPLATE_COERCE, TYPE_STRING, expr);
+  CREATE_BINARY_OP(tmp, F_ADD, TYPE_STRING, head_node, coerced);
+  CREATE_BINARY_OP(*result, F_ADD, TYPE_STRING, tmp, rest);
+}
+
+void rule_template_parts_tail(parse_node_t **result, char *tail) {
+  CREATE_STRING(*result, tail);
+  scratch_free(tail);
+}
+
+void rule_template_parts_middle(parse_node_t **result, char *mid, parse_node_t *expr, parse_node_t *rest) {
+  parse_node_t *mid_node, *coerced, *tmp;
+  CREATE_STRING(mid_node, mid);
+  scratch_free(mid);
+  CREATE_UNARY_OP(coerced, F_TEMPLATE_COERCE, TYPE_STRING, expr);
+  CREATE_BINARY_OP(tmp, F_ADD, TYPE_STRING, mid_node, coerced);
+  CREATE_BINARY_OP(*result, F_ADD, TYPE_STRING, tmp, rest);
+}
+
 parse_node_t *rule_class_init(char *identifier, parse_node_t *expr) {
   parse_node_t *node = new_node();
   node->l.expr = (parse_node_t *)identifier;
