@@ -55,8 +55,8 @@ AFTER (Phase 6):
 | 3 | Operators, punctuation, whitespace, comments → Flex | `lex.l`, `lex.cc` | ✅ done |
 | 4 | Numeric literals, identifiers → Flex natively; string/char literals/`$N` params → Flex-triggered but algorithm untouched (`lex_string.cc` extraction NOT done, see Phase 4 deviation notes) | `lex.l`, `lex.cc` | ✅ done (245 tests) |
 | 5 | `YY_INPUT` (already wired in Phase 3, ahead of schedule), `'('`, heredocs, `#pragma`/`#line`, EOF/include-stack → Flex-triggered; `yylex_inner()` and its dispatch loop deleted entirely | `lex.l`, `lex.cc` | ✅ done (245 tests) |
-| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`, `lex.h` | ✅ done (254 tests); round 2: comments/strings/directives also converted (74 tests); only `parseHeredoc()`/`parseEofOrIncludePop()` remain manual; WOMBLES + WARN_TAB configs removed along the way |
-| 7 | Split `lex.cc` into `lex_helpers.cc`/`lex_string.cc`, sanitizer-clean build, Flex-absent fallback test — `lex.cc` itself no longer needs deleting, it's already just standalone helper functions with no dispatch loop | `lex.cc`, `lex_helpers.cc/h` (new), `lex_string.cc/h` (new) | ⏳ not started |
+| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`/`lex_util.cc`, `lex.h` | ✅ done (254 tests); round 2: comments/strings/directives also converted (74 tests); round 3: heredoc's "@"/"@@"-prefix-and-terminator also converted, dead-code sweep, `lex.cc`→`lex_util.cc` (78 tests); only the heredoc *body* match and EOF/include-pop bookkeeping remain non-native, both structurally so; WOMBLES + WARN_TAB configs removed along the way |
+| 7 | Rename `lex.cc` → `lex_util.cc` once heredoc's "@"/"@@"-prefix-and-terminator also went native (the planned `lex_helpers.cc`/`lex_string.cc` split turned out unnecessary — see the Phase 7 note); dead-code cleanup; sanitizer-clean build (the default `build/` dir already is one); Flex-absent fallback test | `lex.cc`→`lex_util.cc`, `lex.h`, `lex.l`, `src/CMakeLists.txt` | ✅ mostly done — Flex-absent fallback still open (see note) |
 
 > `YY_INPUT` and the buffer-synchronization machinery (`DEFER_TO_LEGACY_SCANNER`,
 > `YY_PENDING_LOOKAHEAD`, the `>=` vs `==` refill-boundary fix) were pulled
@@ -572,7 +572,60 @@ before moving to the next.
 
 ---
 
-## Phase 7 — Delete `lex.cc`, Final Cleanup
+## Phase 7 — Delete `lex.cc`, Final Cleanup — ✅ done, in simplified form
+
+> **Superseded plan, kept for history:** the original idea below was to
+> split `lex.cc` into two new files, `lex_helpers.cc` (identifier hash,
+> include state, buffer bridge, errors) and `lex_string.cc` (string/heredoc
+> buffer accumulator helpers). That two-file split made sense when it was
+> written, but by the time this phase was actually reached (in the same
+> session as the "Phase 6, round 2" write-up above), `parseStringLiteral()`
+> had already been converted to native Flex and deleted entirely — so
+> there was no "string buffer accumulator" left to give its own file, only
+> the heredoc one (`get_array_block()`/`get_text_block()`), which isn't
+> large enough on its own to justify a second file. What actually happened:
+> a straight rename, `lex.cc` → `lex_util.cc`, no split. `lex.h` (the public
+> API) was left unrenamed on purpose — only the implementation file moved.
+> See the "Phase 6, round 2" section above for the heredoc
+> "@"/"@@"-prefix-and-terminator conversion that shrank `lex.cc` down to
+> the point where a rename (rather than a split) was the right call, and
+> the dead-code cleanup (nexpands, expands[]/expand_depth/EXPANDMAX,
+> defines_need_freed, deltrail(), lex_breakpoint(), and the
+> MLEN/NSIZE/EXPANDMAX/NARGS/MARKS macros in lex.h — all leftovers from the
+> pre-Flex, pre-standalone-preprocessor lexer with zero remaining callers)
+> that happened alongside it.
+>
+> What's left in `lex_util.cc` is, per the goal stated for this round:
+> global lexer state (`current_line`, `outp`, `pragmas`, the identifier
+> hash table, the `linked_buf_t` ring, etc.) and helper functions lex.l
+> calls into. Every remaining helper is there for one of two reasons: it's
+> structurally unconvertible (heredoc body matching against a
+> runtime-supplied terminator; include-stack-pop bookkeeping off Flex's own
+> `<<EOF>>`), or it was never "scanning" to begin with (identifier hash
+> table maintenance, `handle_pragma()`'s semantic bitmask logic,
+> `start_new_file()`/`end_new_file()` setup/teardown). `yylex_inner()` was
+> already fully removed back in Phase 5.
+>
+> Verification for this final push: a *fresh* CMake reconfigure (not just
+> an incremental rebuild — renames are exactly the kind of change an
+> incremental build can silently paper over) plus a full rebuild, the full
+> gtest suite, and a full mudlib `-ftest` boot, all clean. The repo's
+> default `build/` directory already had `-fsanitize=address,undefined` in
+> its compile options the entire time this work was done (confirmed via
+> `cmake -B build` output), so every verification pass in both this
+> section and "Phase 6, round 2" above was already ASan-instrumented
+> without a separate `build_san` directory ever being needed — and it's
+> exactly what caught the `scratch_copy_string()` bug during the string
+> literal conversion. The Flex-absent-fallback build
+> (`-DFLEX_EXECUTABLE=...`) was attempted but left **inconclusive**: this
+> CMake/FindFLEX version doesn't validate the executable at configure time
+> (`-DFLEX_EXECUTABLE=/nonexistent` is silently accepted as "found," only
+> failing at actual build time with an unhelpful generator-expression
+> error), and `find_package(FLEX)` appears to search well-known system
+> directories independent of `PATH`, so simply removing `flex` from `PATH`
+> didn't hide it either. Getting a clean "Flex genuinely absent" signal
+> would need actually uninstalling/relocating the `flex` binary, which
+> wasn't done here — this specific checklist item is still open.
 
 ### File disposition
 
@@ -598,15 +651,20 @@ src/compiler/internal/
   lex.l               ← Flex source (single source of truth for DFA)
   lex.autogen.cc      ← committed pre-generated fallback
   lex.h               ← unchanged public API
-  lex_helpers.cc/h    ← identifier hash, include state, buffer bridge, errors
-  lex_string.cc/h     ← string/heredoc buffer accumulator helpers
+  lex_util.cc         ← ACTUAL: global lexer state + all remaining helpers
+                         (identifier hash, include state, buffer bridge,
+                         errors, heredoc body matching) -- see the note
+                         above for why this replaced the planned
+                         lex_helpers.cc/lex_string.cc split
   lexer_utils.cc/h    ← (existing) include paths, predefines
   compiler_utils.cc/h ← (existing) init_instrs, smart_log
   preprocessor.cc/h   ← (existing) standalone preprocessor
   compiler.cc/h       ← (existing) compile_file, prolog/epilog
 
 src/tests/
-  test_lexer.cc       ← NEW ≥116 token-level unit tests
+  test_lexer.cc       ← 78 token-level unit tests (see Phase 2 for the
+                         original ≥116 target and Phase 6's test-quality
+                         pass for why fewer, higher-signal tests replaced it)
   test_compiler.cc    ← (existing) preprocessor tests
   test_lpc.cc         ← (existing) full-pipeline LPC tests
 ```
@@ -1168,25 +1226,114 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 >   there's a `test_lexer.cc` comment at the spot where a test for this
 >   would otherwise go, explaining why there isn't one.
 >
-> **Why `parseHeredoc()`/`parseEofOrIncludePop()` still aren't converted.**
-> A heredoc's closing terminator (`@TERM ... TERM`) is supplied by the LPC
-> source itself at compile time — Flex patterns are compiled once, ahead of
-> time, into a fixed DFA, so there's no way to match "whatever identifier
-> followed the opening `@`" as a closing delimiter without hand-rolling
-> dynamic pattern matching inside a rule action, at which point Flex isn't
-> buying anything over just keeping `get_terminator()`/`get_array_block()`/
-> `get_text_block()` as C++. This is structurally different from every
-> other helper in this file (including the ones converted in this round),
-> which all had *fixed* closing delimiters or bounded grammars.
-> `parseEofOrIncludePop()` isn't really "scanning" at all — it's
-> include-stack bookkeeping (popping a saved buffer position, restoring
-> `current_line`/`current_file`) triggered by Flex's own `<<EOF>>`
-> mechanism, with no character-level grammar to native-ify.
+> **Why `parseHeredoc()`'s *body* matching and `parseEofOrIncludePop()`
+> still aren't converted (updated below -- the `@`/`@@`-prefix-and-
+> terminator part of `parseHeredoc()` WAS converted in a follow-up pass;
+> see "Phase 6, round 3" further down).** A heredoc's closing terminator
+> (`@TERM ... TERM`) is supplied by the LPC source itself at compile time —
+> Flex patterns are compiled once, ahead of time, into a fixed DFA, so
+> there's no way to match "whatever identifier followed the opening `@`"
+> as a closing delimiter without hand-rolling dynamic pattern matching
+> inside a rule action, at which point Flex isn't buying anything over
+> just keeping `get_array_block()`/`get_text_block()`'s body-scanning loops
+> as C++. This is structurally different from every other helper in this
+> file (including the ones converted in this round), which all had *fixed*
+> closing delimiters or bounded grammars. `parseEofOrIncludePop()` isn't
+> really "scanning" at all — it's include-stack bookkeeping (popping a
+> saved buffer position, restoring `current_line`/`current_file`)
+> triggered by Flex's own `<<EOF>>` mechanism, with no character-level
+> grammar to native-ify.
 
-### Phase 7
-- [ ] Delete `compiler/internal/lex.cc`
-- [ ] Create `lex_helpers.cc` / `lex_helpers.h` with moved functions
-- [ ] Remove `"compiler/internal/lex.cc"` from `src/CMakeLists.txt`
-- [ ] Remove `yylex_inner()` declaration from `lex.h`
-- [ ] Sanitizer-clean build + full test suite
-- [ ] Test Flex-absent fallback (`-DFLEX_EXECUTABLE=/dev/null`)
+### Phase 6, round 3 — heredoc terminator, dead-code sweep, `lex.cc` → `lex_util.cc`
+
+> Prompted by "continue to look at lex.cc, move lexing logic as much as
+> possible to lexer.l, leaving only global state and helper, which all
+> should be moved to lex_util.cc, and don't stop until you reach that
+> goal." Picks up exactly where "round 2" left off: reassessed whether
+> *any* part of `parseHeredoc()` could still go native (round 2 had
+> written off the whole function), found that the "@"/"@@" prefix and
+> terminator *identifier* genuinely could (only the body-vs-terminator
+> matching is structurally stuck in C++), converted that, then did the
+> file-level consolidation the instruction asked for.
+>
+> **Heredoc "@"/"@@" prefix + terminator (`get_terminator()` → native
+> `SC_HEREDOC_TERM`).** `get_terminator()`'s own grammar turned out to be
+> exactly the same shape as everything else converted in round 2: a fixed,
+> bounded pattern (an alnum/underscore identifier, then optional horizontal
+> whitespace, then a required newline or EOF) — nothing about *reading the
+> terminator name* is dynamic, only *matching the heredoc body against it*
+> is. Converted using the same architecture as `SC_FUNC_OPEN`: native rules
+> recognize and capture the prefix and identifier into a
+> `static std::string heredoc_terminator` (cleared by the trigger rule, so
+> an empty terminator like `"@\n"` is still caught even though the
+> identifier rule then never fires for it), then hand off to
+> `parseHeredoc()` — whose signature changed from taking no arguments and
+> reading `"@"`/`"@@"` plus the terminator itself via `outp`, to
+> `parseHeredoc(const char *terminator, int is_array)`. `get_terminator()`
+> itself is deleted; `get_array_block()`/`get_text_block()` (the genuinely
+> unconvertible body-matching loops) are untouched. One deliberate,
+> documented simplification: the original's exact sub-case distinction
+> between "trailing whitespace only, then EOF" vs. "trailing garbage, then
+> EOF" collapses into one `<SC_HEREDOC_TERM><<EOF>>` rule reporting
+> "Illegal terminator" either way — matches the original's *outcome*
+> (EOF anywhere before the trailing newline is always illegal, even past a
+> well-formed terminator identifier) without replicating which of several
+> equivalent code paths got there. Verified against the mudlib's own
+> CRLF-heredoc test (`at_block_crlf.c`, which specifically exercises the
+> `[ \t\v\f\r]*\n` trailing-whitespace-then-newline pattern) and its
+> unterminated-heredoc negative test (`bad_at_block.c`), both unchanged in
+> behavior.
+>
+> **Dead-code sweep.** With `get_terminator()` gone, did a full pass over
+> what remained in `lex.cc` looking for anything else orphaned by this
+> session's cumulative deletions (`skip_comment()`'s removal in round 1 had
+> already revealed `cmygetc()`/`skip_line()`/two dangling macros/two
+> never-defined forward declarations as dead — see round 1 above). Found
+> four more, all leftovers from the pre-Flex, pre-standalone-preprocessor
+> lexer with zero remaining callers or readers: `nexpands` (written in
+> three places, read nowhere — the *reachable* macro-expansion-depth guard
+> now lives entirely in the standalone preprocessor, `preprocessor.cc`,
+> which has its own unrelated state), `expands[]`/`expand_depth` plus the
+> `EXPANDMAX` macro that sized them, `defines_need_freed` (written once at
+> declaration, never read or reassigned again), `deltrail()` and
+> `lex_breakpoint()` (both fully unreachable — no callers at all; the
+> `"#breakpoint"` directive `lex_breakpoint()`'s own comment refers to
+> isn't implemented by any of this session's directive-handling rules,
+> native or otherwise). Also dropped `MLEN`/`NSIZE`/`NARGS`/`MARKS` from
+> `lex.h` — the last definitions or uses of any of them, once `EXPANDMAX`
+> went. None of this changed behavior; it's exactly the kind of thing that
+> becomes visible only once the *reachable* code shrinks enough to see
+> what's actually load-bearing versus what's just always been sitting
+> there.
+>
+> **`lex.cc` → `lex_util.cc`.** With the heredoc conversion done, what
+> remained in the file was, by inspection (see the Phase 7 section below
+> for the categorized inventory), exactly "global lexer state and helper
+> functions" — the goal stated for this round. Renamed via `git mv` to
+> make that explicit; `lex.h` (the public API surface every other
+> compiler-internal file already includes by that name) was deliberately
+> left unrenamed to keep the change's blast radius to the one file that
+> actually needed it, plus the handful of comments elsewhere
+> (`mainlib.cc`, `preprocessor.h`, `lex.h`, `lex.l`) that referenced
+> `lex.cc` by name. See the Phase 7 section for why this replaced the
+> originally-planned `lex_helpers.cc`/`lex_string.cc` split, and for the
+> one item from that phase's checklist (the Flex-absent fallback build)
+> that's still open.
+>
+> Verified with a **fresh** CMake reconfigure (`cmake -B build`, not just
+> an incremental `cmake --build build` — a rename is exactly the class of
+> change an incremental build's dependency cache can silently paper over)
+> followed by a full rebuild, the full gtest suite (199 tests, still
+> ASan-instrumented — the repo's default `build/` directory has had
+> `-fsanitize=address,undefined` in its compile options this whole
+> session), and a full mudlib `-ftest` boot. All clean, matching the same
+> known-baseline negative-test error set (`bad_utf8_*.c`,
+> `eof_in_*.c`, `bad_at_block.c`, etc.) verified throughout this session.
+
+### Phase 7 — mostly done
+- [x] ~~Delete `compiler/internal/lex.cc`~~ Renamed to `lex_util.cc` instead (still has real content: global state + helpers, nothing left to delete outright)
+- [x] ~~Create `lex_helpers.cc` / `lex_helpers.h` with moved functions~~ Not needed — everything fit in one renamed file once heredoc's terminator-recognition also went native (see the Phase 7 note above)
+- [x] Remove `"compiler/internal/lex.cc"` from `src/CMakeLists.txt` (replaced with `"compiler/internal/lex_util.cc"`)
+- [x] Remove `yylex_inner()` declaration from `lex.h` (already gone since Phase 5)
+- [x] Sanitizer-clean build + full test suite (the default `build/` dir is already `-fsanitize=address,undefined`; 199 tests passing)
+- [ ] Test Flex-absent fallback (`-DFLEX_EXECUTABLE=/dev/null`) — attempted, inconclusive (see the Phase 7 note above for why); still open
