@@ -100,7 +100,7 @@ void lpc_lex_newline(void);  // called from lex.l's "\n" rule
 void lexerror(const char *s);  // called from lex.cc helpers and lex.l's native rules
 int lpc_lex_resolve_identifier(void);  // called from lex.l's identifier rule
 void handle_pragma(char *str);  // called from lex.l's SC_DIRECTIVE_PRAGMA rule
-int parseHeredoc(void);    // called from lex.l's "@" rule
+int parseHeredoc(const char *terminator, int is_array);  // called from lex.l's SC_HEREDOC_TERM rules
 int parseEofOrIncludePop(void);  // called from lex.l's <<EOF>> rule
 int lpc_lex_badlex(unsigned char c);  // called from lex.l's "." catch-all rule
 void init_num_args(void);

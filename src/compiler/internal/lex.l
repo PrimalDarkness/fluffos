@@ -140,6 +140,13 @@ static void lpc_lex_handle_line_directive(const char *tail) {
   current_file_id = add_program_file(fname.c_str(), 0);
 }
 
+// Accumulator for the terminator identifier of the heredoc currently being
+// opened by SC_HEREDOC_TERM below (cleared by the "@"/"@@" trigger rule, so
+// an immediately-empty terminator -- e.g. "@\n" -- is correctly detected
+// even though the identifier rule itself never fires for it).
+static std::string heredoc_terminator;
+static bool heredoc_is_array = false;
+
 // YY_INPUT: pull bytes from lex.cc's linked_buf_t ring via this bridge.
 #define YY_INPUT(buf, result, max_size) \
     result = lpc_lex_yy_input(buf, max_size)
@@ -181,7 +188,14 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
  * #include). Unlike '#include'/'#define'/etc., the preprocessor recognizes
  * these two by name but re-emits them into its output rather than
  * consuming them, so they're genuinely reached here. See the directive
- * rules below. */
+ * rules below.
+ * SC_HEREDOC_TERM: the "@"/"@@" prefix and terminator identifier of a
+ * heredoc (e.g. "@END" in "@END\nbody\nEND\n"). Only this *opening* piece
+ * is native -- the heredoc *body* is matched against the terminator at
+ * runtime (the terminator is supplied by the LPC source itself, not known
+ * until compile time), which structurally can't be a static Flex pattern,
+ * so that part stays a hand-written helper (parseHeredoc(), still in
+ * lex_util.cc). See the heredoc rules below. */
 %x SC_FUNC_OPEN
 %x SC_CHAR_BODY
 %x SC_CHAR_CLOSE
@@ -190,6 +204,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 %x SC_DIRECTIVE_PRAGMA
 %x SC_DIRECTIVE_LINE
 %x SC_DIRECTIVE_SKIP
+%x SC_HEREDOC_TERM
 
 %%
 
@@ -641,15 +656,50 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 <SC_DIRECTIVE_SKIP>[^\n]* { BEGIN(INITIAL); }
 <SC_DIRECTIVE_SKIP><<EOF>> { BEGIN(INITIAL); }
 
-"@"     {
-          // parseHeredoc() reads the terminator and body straight from
-          // `outp` (the terminator is supplied at compile time by the LPC
-          // source itself, so it can't be a static Flex pattern). Its
-          // error paths call yylex() recursively, so flush before calling
-          // it, not after.
+    /* Heredoc "@"/"@@" prefix and terminator identifier: fully native, no
+     * outp access. "@@" (Robocoder's array-of-lines form) vs plain "@" is
+     * distinguished by yyleng; the terminator name is accumulated by the
+     * identifier rule below, cleared up front so an empty terminator
+     * (nothing alnum/underscore before the trailing whitespace/newline) is
+     * still detected even though that rule then never fires. */
+"@""@"?  {
+          heredoc_terminator.clear();
+          heredoc_is_array = (yyleng == 2);
+          BEGIN(SC_HEREDOC_TERM);
+        }
+<SC_HEREDOC_TERM>[a-zA-Z0-9_]+ { heredoc_terminator.assign(yytext, yyleng); }
+<SC_HEREDOC_TERM>[ \t\v\f\r]*\n {
+          current_line++;
+          BEGIN(INITIAL);
+          if (heredoc_terminator.empty()) {
+            lexerror("Illegal terminator");
+            return yylex();
+          }
           outp -= YY_PENDING_LOOKAHEAD();
           YY_FLUSH_BUFFER;
-          return parseHeredoc();
+          return parseHeredoc(heredoc_terminator.c_str(), heredoc_is_array);
+        }
+<SC_HEREDOC_TERM><<EOF>> {
+          // Matches the original: EOF anywhere before the trailing
+          // newline is "Illegal terminator", even if a well-formed
+          // terminator identifier was already read.
+          lexerror("Illegal terminator");
+          BEGIN(INITIAL);
+          return YYEOF;
+        }
+<SC_HEREDOC_TERM>. {
+          // Non-whitespace, non-newline byte right after the terminator
+          // name (or immediately after "@"/"@@"): the original leaves it
+          // unconsumed for the body scan to treat as its first byte.
+          yyless(0);
+          BEGIN(INITIAL);
+          if (heredoc_terminator.empty()) {
+            lexerror("Illegal terminator");
+            return yylex();
+          }
+          outp -= YY_PENDING_LOOKAHEAD();
+          YY_FLUSH_BUFFER;
+          return parseHeredoc(heredoc_terminator.c_str(), heredoc_is_array);
         }
 
 "++"    { return L_INC; }

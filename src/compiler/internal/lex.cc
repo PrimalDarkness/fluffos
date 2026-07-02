@@ -241,7 +241,6 @@ static linked_buf_t head_lbuf = {nullptr, TERM_START};
 static linked_buf_t *cur_lbuf;
 
 static void add_input(const char * /*p*/);
-static int get_terminator(char * /*terminator*/);
 static int get_array_block(char * /*term*/);
 static int get_text_block(char * /*term*/);
 static void deltrail(char * /*sp*/);
@@ -271,36 +270,6 @@ void lexerror(const char *s) {
 }
 
 
-
-static int get_terminator(char *terminator) {
-  unsigned char c;
-  int j = 0;
-
-  while (((c = *outp++) != LEX_EOF) && (isalnum(c) || c == '_')) {
-    terminator[j++] = c;
-  }
-
-  terminator[j] = '\0';
-
-  while (is_wspace(c) && c != LEX_EOF) {
-    c = *outp++;
-  }
-
-  if (c == LEX_EOF) {
-    return 0;
-  }
-
-  if (c == '\n') {
-    current_line++;
-    if (outp == last_nl + 1) {
-      refill_buffer();
-    }
-  } else {
-    outp--;
-  }
-
-  return j;
-}
 
 #define MAXCHUNK (MAXLINE * 4)
 #define NUMCHUNKS (DEFMAX / MAXCHUNK)
@@ -1061,29 +1030,24 @@ int lpc_lex_resolve_identifier() {
   return L_IDENTIFIER;
 }
 
-// Called from lex.l's "@" rule. Handles both heredoc forms: "@TERM ... TERM"
-// (a plain string, via get_text_block()) and "@@TERM ... TERM" (an array of
-// lines, via get_array_block() -- Robocoder's "@@" block, which lands on a
-// literal "({" for historical reasons). On a recoverable error (illegal
-// terminator, bad UTF-8, oversized block), lexerror() just logs and
-// returns (it doesn't longjmp the way the runtime error() does), so those
-// paths must resume the top-level scanner via `return yylex()` rather than
-// `break`ing a switch that no longer exists here.
-int parseHeredoc() {
-  static char terminator[MAXLINE + 5];
+// Called from lex.l's SC_HEREDOC_TERM rules once the "@"/"@@" prefix and the
+// terminator identifier have already been recognized natively (the
+// terminator is supplied by the LPC source at compile time, so matching the
+// *body* against it can't be a static Flex pattern -- this is the one piece
+// of lexing that structurally can't move to lex.l; see lex.l's file header).
+// Handles both heredoc forms: "@TERM ... TERM" (a plain string, via
+// get_text_block()) and "@@TERM ... TERM" (an array of lines, via
+// get_array_block() -- Robocoder's "@@" block, which lands on a literal
+// "({" for historical reasons). On a recoverable error (bad UTF-8, oversized
+// block), lexerror() just logs and returns (it doesn't longjmp the way the
+// runtime error() does), so those paths must resume the top-level scanner
+// via `return yylex()` rather than `break`ing a switch that no longer
+// exists here.
+int parseHeredoc(const char *terminator, int is_array) {
   int rc;
-  int tmp;
 
-  if ((tmp = *outp++) != '@') {
-    /* check for Robocoder's @@ block */
-    outp--;
-  }
-  if (!get_terminator(terminator)) {
-    lexerror("Illegal terminator");
-    return yylex();
-  }
-  if (tmp == '@') {
-    rc = get_array_block(terminator);
+  if (is_array) {
+    rc = get_array_block(const_cast<char *>(terminator));
 
     if (rc > 0) {
       /* outp is pointing at "({" for histortical reasons */
@@ -1097,7 +1061,7 @@ int parseHeredoc() {
       return YYerror;
     }
   } else {
-    rc = get_text_block(terminator);
+    rc = get_text_block(const_cast<char *>(terminator));
 
     if (rc > 0) {
       int n;
