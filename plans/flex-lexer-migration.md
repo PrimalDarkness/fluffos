@@ -55,7 +55,7 @@ AFTER (Phase 6):
 | 3 | Operators, punctuation, whitespace, comments → Flex | `lex.l`, `lex.cc` | ✅ done |
 | 4 | Numeric literals, identifiers → Flex natively; string/char literals/`$N` params → Flex-triggered but algorithm untouched (`lex_string.cc` extraction NOT done, see Phase 4 deviation notes) | `lex.l`, `lex.cc` | ✅ done (245 tests) |
 | 5 | `YY_INPUT` (already wired in Phase 3, ahead of schedule), `'('`, heredocs, `#pragma`/`#line`, EOF/include-stack → Flex-triggered; `yylex_inner()` and its dispatch loop deleted entirely | `lex.l`, `lex.cc` | ✅ done (245 tests) |
-| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`, `lex.h` | ✅ done (254 tests); follow-up: WOMBLES + WARN_TAB configs removed, `test_lexer.cc` consolidated to 67 higher-signal tests |
+| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`, `lex.h` | ✅ done (254 tests); round 2: comments/strings/directives also converted (74 tests); only `parseHeredoc()`/`parseEofOrIncludePop()` remain manual; WOMBLES + WARN_TAB configs removed along the way |
 | 7 | Split `lex.cc` into `lex_helpers.cc`/`lex_string.cc`, sanitizer-clean build, Flex-absent fallback test — `lex.cc` itself no longer needs deleting, it's already just standalone helper functions with no dispatch loop | `lex.cc`, `lex_helpers.cc/h` (new), `lex_string.cc/h` (new) | ⏳ not started |
 
 > `YY_INPUT` and the buffer-synchronization machinery (`DEFER_TO_LEGACY_SCANNER`,
@@ -561,9 +561,9 @@ varies a lot:
 | `parseFunctionPointerParam()` (`$N`) | **Yes — trivial** | Pure digit accumulation, no line-counting, no ring-buffer edge cases |
 | `parseOpenParen()` (`(`, `({`, `([`, `(:`, `(::`) | **Yes** | Whitespace-skip + single-char dispatch; the `(:` tail still ends in the same `outp`-touching `lpc_lex_resolve_identifier()` call `Phase 4`'s plain-identifier rule already uses, but the *scanning* around it (whitespace skip, identifier match) becomes native |
 | `parseCharLiteral()` (`'c'`) | **Yes** | Bounded grammar (one escape or one raw byte, then a closing quote); maps cleanly onto two exclusive start conditions |
-| `parseStringLiteral()` (`"..."`) | **No, not this phase** | ~250 lines: two-phase scratchpad allocator, UTF-8 validation, unicode surrogate-pair decoding. Same conclusion as the Phase 4 deviation note — high risk, low marginal value until profiling justifies it |
-| `parseHeredoc()` (`@TERM`/`@@TERM`) | **No, not this phase** | Terminator is a *runtime* string, not a compile-time pattern; doable with a start condition plus manual `strncmp` against a stored terminator (sketched in the original Phase 5 plan), but heavier and not attempted here |
-| `parseDirective()` (`#pragma`/`#line`) | **No, not this phase** | Whole-line capture into `yytext` is easy, but the field-by-field parsing (pragma name, `#line N "file"`) currently reuses `yytext` as scratch space in ways that would need care to redo safely against Flex's own buffer; deferred |
+| `parseStringLiteral()` (`"..."`) | **Yes — converted in the Phase 6 native-conversion round 2** (see below) | Originally deferred here as "~250 lines, high risk, low marginal value until profiling justifies it." Revisited later in the same session at the user's request to keep pushing native conversion further; turned out tractable using the same per-escape-rule architecture as `parseCharLiteral()`, plus a plain `std::string` accumulator instead of replicating the original's two-phase scratchpad allocator |
+| `parseHeredoc()` (`@TERM`/`@@TERM`) | **No** (`skip_comment()`/comments and `parseDirective()`/directives *were* converted — see below) | Terminator is a *runtime* string, not a compile-time pattern — genuinely not expressible as a static Flex regex, unlike everything else in this table. Still true after the round-2 conversions below; this is the one helper in `lex.cc` that structurally can't become native Flex without emulating dynamic pattern matching by hand, which isn't a meaningful win over just keeping it as C++ |
+| `parseDirective()` (`#pragma`/`#line`) | **Yes — converted in the Phase 6 native-conversion round 2** (see below) | Originally deferred as a `yytext`-scratch-space risk; turned out to decompose cleanly into keyword-recognition rules (native) handing a captured tail off to ordinary (non-`outp`-touching) C++ parsing, no scratch-space reuse needed |
 
 ### Verification
 Same as every prior phase: `ctest --test-dir build --output-on-failure`
@@ -1003,6 +1003,185 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 >   `lex.autogen.cc` and a directory-confirmed build afterward. Lesson: use
 >   absolute paths for build commands in this workflow, or `pwd`-check
 >   before trusting a filtered build result.
+
+### Phase 6, round 2 — comments, strings, directives (post-WOMBLES/WARN_TAB)
+
+> Prompted by "continue to look over lex.cc and try to port more native
+> parsing to lex.l" after the WOMBLES/WARN_TAB config removals above.
+> Revisits the three helpers the original Phase 6 decision table deferred
+> ("not this phase"): `skip_comment()`, `parseStringLiteral()`,
+> `parseDirective()`. `parseHeredoc()`/`get_terminator()`/`get_array_block()`/
+> `get_text_block()` and `parseEofOrIncludePop()` were reassessed too and
+> confirmed to stay manual (see the updated decision table above and the
+> heredoc/EOF-pop note at the end of this section). Net effect: `lex.cc`
+> shrank from 2,333 to 1,777 lines; `lex.l` grew from ~473 to ~739 lines.
+> `test_lexer.cc` grew from the 67-test Phase 6 cleanup pass to 74 tests
+> (still fewer than the original 254, still more code-path coverage). Full
+> gtest suite (195 tests, ASan-instrumented) and a full mudlib `-ftest` boot
+> verified after each of the three conversions below, each committed
+> separately.
+>
+> **Comments (`skip_comment()` → `SC_BLOCK_COMMENT`).** Converted first as
+> the lowest-risk of the three: bounded grammar, fixed closing delimiter
+> (`*/`, unlike a heredoc's runtime terminator). One real subtlety: the
+> original's "`/*` found in comment" nested-comment warning fires whenever
+> a `*` is encountered that was immediately preceded by `/`, checked byte-
+> by-byte regardless of what else was scanned. A naive `[^*\n]+` catch-all
+> for ordinary comment text would let Flex's longest-match rule swallow a
+> `/` together with whatever preceded it, splitting it away from a
+> following `*` and silently breaking that detection — fixed by excluding
+> `/` from the catch-all and giving it (and `"*"+"/"`, for runs of stars
+> before the close, e.g. `**/`) their own rules. **Discovery that reframed
+> the rest of this round:** the standalone preprocessor already strips
+> *all* comments — block and line — from its output before the lexer ever
+> runs (`LpcPreprocessor::run()`; also directly confirmed by
+> `test_compiler.cc`'s existing preprocessor tests). So `skip_comment()`
+> was already dead code in the real compile pipeline before this
+> conversion touched it, and `SC_BLOCK_COMMENT` is too, after — kept anyway
+> for grammar self-consistency (Flex's `nodefault` option, and any
+> hypothetical direct/non-preprocessed use of the lexer), and documented
+> prominently in lex.l's file header so this isn't rediscovered as a
+> surprise later. This discovery motivated actually checking reachability
+> for the other two conversions rather than assuming it — strings and
+> directives were confirmed genuinely live (see below) before investing in
+> them. Side effect: converting away `skip_comment()`'s only caller,
+> `cmygetc()`, revealed `cmygetc()` itself was *also* already dead (never
+> called from anywhere), along with `skip_line()` (`cmygetc()`'s only other
+> caller), the `GETALPHA`/`get_next_char` macros (`cmygetc()`-only), and two
+> forward declarations (`refill_on_continuation`, `exgetc`) for functions
+> that were never defined at all — all deleted as an adjacent cleanup, ~105
+> lines.
+>
+> **Strings (`parseStringLiteral()` → `SC_STRING_BODY`).** The real prize
+> of this round: confirmed genuinely live first (the preprocessor passes
+> quoted text through byte-for-byte, only avoiding macro-expansion inside
+> it — no stripping, unlike comments), then converted using the same
+> per-escape-rule architecture proven on `parseCharLiteral()` in the
+> original Phase 6, plus one new piece: a plain `static std::string
+> str_accum` accumulator (declared in lex.l's prologue) instead of
+> replicating the original's small-scratch/yytext-spillover two-phase
+> buffer — that whole dual-buffer design existed purely to avoid a malloc
+> for short strings using the pre-existing scratchpad ring machinery
+> in-place; with a real growable accumulator there's nothing left for it to
+> optimize around. The unbounded octal/hex escape digit runs and the
+> UTF-16 surrogate-pair `\u` decoding (matched as one 12-character
+> lead+trail unit when well-formed, `char lead_buf[5]`/`trail_buf[5]`
+> extracted by fixed `yytext` index since Flex's own longest-match already
+> guarantees the 12-char form wins over the 6-char lone-`\u` form whenever
+> both apply) were the trickiest parts, but followed directly from the
+> char-literal precedent. Three deviations, documented inline and here:
+> - *Intentional:* `\8`/`\9` in a string (invalid octal digits) now reports
+>   a clean error. The original's `strtoll()` there consumed zero
+>   characters and, via an implicit fallthrough nobody could have intended,
+>   appended a NUL byte to the string followed by the stray literal digit —
+>   an obscure embedded-NUL quirk, not deliberate behavior worth preserving
+>   (same reasoning as the char-literal `\8`/`\9` deviation from the
+>   original Phase 6).
+> - *Intentional:* several of the original's distinct error messages for
+>   the different ways a `\u` escape can fail to form a valid surrogate
+>   pair (missing trail, wrong digit count, lone trail, etc.) are
+>   consolidated into two ("Missing surrogate trail" / "expecting surrogate
+>   lead, got trail"). Also, a malformed `\u`/`\U` (fewer than the required
+>   4/8 hex digits) now leaves the non-hex characters that follow to be
+>   scanned as ordinary string content, where the original silently
+>   discarded them — nobody writes malformed surrogate escapes on purpose,
+>   and both still report a clear error and recover.
+> - *Fixed as a side effect, not preserved:* the original only decoded
+>   `\u`/`\U` correctly within the first 255 bytes of a string (its
+>   small-scratch loop); past that boundary, its second (yytext-spillover)
+>   loop's escape `switch` had no `'u'`/`'U'` cases at all, so those
+>   escapes silently fell through to "unknown escape" treatment instead of
+>   being decoded — an asymmetry inherent to having two separate,
+>   hand-duplicated escape-decoding loops. The single accumulator here has
+>   no such split, so `\u`/`\U` decode identically regardless of string
+>   length.
+>
+> Caught by the gtest suite's ASan build before it ever reached
+> `testsuite/`: a global-buffer-overflow inside `scratch_copy_string()`,
+> crashing on the very first string literal compiled during
+> `LexerTest::SetUpTestSuite()` (i.e. real mudlib code, not a test-only
+> corner). Root cause: `scratch_copy_string()` turned out not to be a
+> generic "copy this string into scratchpad memory" function at all — it
+> **re-decodes backslash escapes itself** and unconditionally skips the
+> first input byte (`s++` at the top), because it exists specifically for
+> heredocs, whose intermediate representation (`get_text_block()`) is raw
+> text with escape sequences it *added itself* (e.g. literal `\n` for each
+> embedded newline), not an already-decoded string. Passing it an
+> already-decoded `str_accum` corrupted short/empty strings immediately.
+> Fixed by switching to `scratch_copy()` — the actual "copy this string
+> as-is" allocator, the same one `lpc_lex_resolve_identifier()` already
+> uses for plain identifiers. **Lesson:** a scratchpad helper's name isn't
+> enough to infer its exact contract when there are several similarly-named
+> ones (`scratch_copy` vs `scratch_copy_string` vs `scratch_large_alloc`)
+> — read the implementation, not just the signature, before reusing an
+> existing allocator in a new context. The ASan-instrumented `lexer_tests`
+> binary catching this at `SetUpTestSuite()` time (before a single `TEST_F`
+> even ran) rather than needing a targeted mudlib-boot repro is itself
+> worth noting as a reason to always run the gtest suite (not just the
+> mudlib boot) after touching allocation code here.
+>
+> **Directives (`parseDirective()` → `SC_DIRECTIVE_PRAGMA`/
+> `SC_DIRECTIVE_LINE`/`SC_DIRECTIVE_SKIP`).** Also confirmed genuinely live
+> first: unlike `#include`/`#define`/etc. (fully consumed by the
+> preprocessor), it recognizes `#pragma`/`#line` by name but **re-emits
+> them verbatim** into its output, and synthesizes its own `#line N
+> "file"` markers around every `#include` — so this path is exercised on
+> any file with an `#include`, which is most mudlib source. Converted by
+> splitting into native keyword-recognition rules (`^"#"[ \t]*"pragma"`,
+> `^"#"[ \t]*"line"[ \t]*`, plus a bare `^"#"` fallback for an unrecognized
+> directive keyword) that hand a captured tail off to ordinary, non-`outp`-
+> touching C++ parsing — sidestepping the original concern about reusing
+> `yytext` as scratch space, since a plain local pointer walk over an
+> already-captured, Flex-owned `yytext` needs no such care. `handle_pragma()`
+> promoted from `static` to externally-linked (same pattern as
+> `function_flag`/`lexerror()` from the original Phase 6), since it's now
+> called from lex.l's `SC_DIRECTIVE_PRAGMA` rule in a separate translation
+> unit. While touching it, fixed a latent out-of-bounds read
+> (`str[strlen(str) - 1]` on an empty string) and bounded its
+> trailing-whitespace-strip loop (same underflow risk for an
+> all-whitespace argument) — the original's convoluted `outp` pointer
+> arithmetic happened to never actually call it with an empty string in
+> practice, but this more direct routing can (`"#pragma"` with nothing
+> after it on the line, immediately followed by EOF or a bare newline).
+> Two more deviations:
+> - *Intentional, documented as a robustness improvement:* leading
+>   whitespace after `pragma` is now skipped in full, not just a single
+>   character. The original only skipped one whitespace char between
+>   `"pragma"` and its argument (`char *sp = outp;` captured right after
+>   the loop that read the `"pragma"` token consumed exactly one
+>   terminating space), so `"#pragma  strict_types"` (two spaces) silently
+>   failed to recognize the pragma at all in the original. Same for
+>   `"#line5"` (no separating space) now parsing as a valid line directive
+>   where the original's token-boundary scan (which reads a whitespace-
+>   delimited word) treated the whole thing as one unrecognized token.
+> - *Discovered, not a regression:* the keyword-less GCC-style `"# N
+>   [\"file\"]"` line marker form — which the original hand-written
+>   `parseDirective()` did support, and which this conversion's
+>   `^"#"[ \t]+/[0-9]` rule still supports for grammar completeness — turns
+>   out to be **unreachable end-to-end** through the real pipeline: the
+>   standalone preprocessor's own directive-name extraction captures the
+>   leading digit run as an (unrecognized) directive name rather than
+>   leaving it empty for a bare-digit fallback, so the preprocessor itself
+>   rejects `"# 50 ..."` with "Unknown preprocessor directive: #50" before
+>   the lexer ever sees it. A preexisting preprocessor limitation, unrelated
+>   to this conversion; not fixed here (out of scope), just documented —
+>   there's a `test_lexer.cc` comment at the spot where a test for this
+>   would otherwise go, explaining why there isn't one.
+>
+> **Why `parseHeredoc()`/`parseEofOrIncludePop()` still aren't converted.**
+> A heredoc's closing terminator (`@TERM ... TERM`) is supplied by the LPC
+> source itself at compile time — Flex patterns are compiled once, ahead of
+> time, into a fixed DFA, so there's no way to match "whatever identifier
+> followed the opening `@`" as a closing delimiter without hand-rolling
+> dynamic pattern matching inside a rule action, at which point Flex isn't
+> buying anything over just keeping `get_terminator()`/`get_array_block()`/
+> `get_text_block()` as C++. This is structurally different from every
+> other helper in this file (including the ones converted in this round),
+> which all had *fixed* closing delimiters or bounded grammars.
+> `parseEofOrIncludePop()` isn't really "scanning" at all — it's
+> include-stack bookkeeping (popping a saved buffer position, restoring
+> `current_line`/`current_file`) triggered by Flex's own `<<EOF>>`
+> mechanism, with no character-level grammar to native-ify.
 
 ### Phase 7
 - [ ] Delete `compiler/internal/lex.cc`
