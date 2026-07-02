@@ -55,7 +55,7 @@ AFTER (Phase 6):
 | 3 | Operators, punctuation, whitespace, comments → Flex | `lex.l`, `lex.cc` | ✅ done |
 | 4 | Numeric literals, identifiers → Flex natively; string/char literals/`$N` params → Flex-triggered but algorithm untouched (`lex_string.cc` extraction NOT done, see Phase 4 deviation notes) | `lex.l`, `lex.cc` | ✅ done (245 tests) |
 | 5 | `YY_INPUT` (already wired in Phase 3, ahead of schedule), `'('`, heredocs, `#pragma`/`#line`, EOF/include-stack → Flex-triggered; `yylex_inner()` and its dispatch loop deleted entirely | `lex.l`, `lex.cc` | ✅ done (245 tests) |
-| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`/`lex_util.cc`, `lex.h` | ✅ done (254 tests); round 2: comments/strings/directives also converted (74 tests); round 3: heredoc's "@"/"@@"-prefix-and-terminator also converted, dead-code sweep, `lex.cc`→`lex_util.cc` (78 tests); self-review pass: 3 real bugs found and fixed (81 tests); only the heredoc *body* match and EOF/include-pop bookkeeping remain non-native, both structurally so; WOMBLES + WARN_TAB configs removed along the way |
+| 6 | Maximize *native* Flex scanning: convert Flex-triggered-but-still-raw-`outp`-reading helpers into genuine Flex DFA rules (start conditions) wherever the risk is manageable, so Flex itself does the character-by-character work instead of a hand-written loop behind a trigger rule | `lex.l`, `lex.cc`/`lex_util.cc`, `lex.h` | ✅ done (254 tests); round 2: comments/strings/directives also converted (74 tests); round 3: heredoc's "@"/"@@"-prefix-and-terminator also converted, dead-code sweep, `lex.cc`→`lex_util.cc` (78 tests); self-review pass (two rounds): 4 real bugs found and fixed (82 tests); only the heredoc *body* match and EOF/include-pop bookkeeping remain non-native, both structurally so; WOMBLES + WARN_TAB configs removed along the way |
 | 7 | Rename `lex.cc` → `lex_util.cc` once heredoc's "@"/"@@"-prefix-and-terminator also went native (the planned `lex_helpers.cc`/`lex_string.cc` split turned out unnecessary — see the Phase 7 note); dead-code cleanup; sanitizer-clean build (the default `build/` dir already is one); Flex-absent fallback test | `lex.cc`→`lex_util.cc`, `lex.h`, `lex.l`, `src/CMakeLists.txt` | ✅ mostly done — Flex-absent fallback still open (see note) |
 
 > `YY_INPUT` and the buffer-synchronization machinery (`DEFER_TO_LEGACY_SCANNER`,
@@ -1330,18 +1330,26 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 > known-baseline negative-test error set (`bad_utf8_*.c`,
 > `eof_in_*.c`, `bad_at_block.c`, etc.) verified throughout this session.
 
-### Self-review pass — three real behavioral bugs found and fixed
+### Self-review pass — four real behavioral bugs found and fixed
 
 > Prompted by "self review, and see if we changed any behavior, add test
 > case for each behavior change and fix it, don't stop until it's all
-> done." A line-by-line comparison of every native rule against the
-> original C++ logic it replaced, specifically hunting for cases that
-> weren't already documented/intentional deviations. Found three real
-> bugs (all introduced during this session's conversions, not present in
-> the original), fixed all three, added a regression test for each (two of
-> the three; the third's regression is documented as untestable through
-> the current harness, see below), and re-verified with the same full
-> build+gtest+mudlib-boot cycle used throughout this session.
+> done" -- asked twice in a row, so this section covers two consecutive
+> rounds of the same instruction. A line-by-line comparison of every
+> native rule against the original C++ logic it replaced, specifically
+> hunting for cases that weren't already documented/intentional
+> deviations. Round one (bugs 1-3 below) worked from memory of the
+> original source built up over the session; round two retrieved the
+> *actual* pre-conversion source for `parseCharLiteral()` and
+> `parseOpenParen()` from git history (`git show <pre-Phase-6 commit>`)
+> for a byte-for-byte comparison rather than relying on memory, which is
+> what caught bug 4. Found and fixed four real bugs total (all introduced
+> during this session's conversions, not present in the original), added
+> a regression test for each where the test harness makes that possible
+> (three of the four; bug 2's regression is documented as untestable
+> through the current harness, see below), and re-verified with the same
+> full build+gtest+mudlib-boot cycle used throughout this session after
+> each round.
 >
 > **1. Heredoc: trailing whitespace without an immediate newline was
 > mis-treated as body content.** `SC_HEREDOC_TERM`'s
@@ -1436,6 +1444,44 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 > result, since neither the original nor the fix ever provided that for
 > this doubly-malformed shape.
 >
+> **4. Char literal: `yylval.number` wasn't reset to 0 on the `<<EOF>>`
+> path of the closing-quote check.** Found in round two, retrieving the
+> actual original `parseCharLiteral()` from git history
+> (`git show ddf8fdab:src/compiler/internal/lex.cc`) rather than working
+> from memory. The original's closing-quote check
+> (`if (*outp++ != '\'') { outp--; lexerror(...); yylval.number = 0; }`)
+> resets to 0 unconditionally on *any* failure to find the closing quote
+> -- EOF included, since its raw-pointer style doesn't distinguish EOF
+> from any other unexpected byte there. The native conversion split this
+> into two rules, `<SC_CHAR_CLOSE>.|\n` (wrong character) and
+> `<SC_CHAR_CLOSE><<EOF>>` (genuine EOF); the first correctly reset
+> `yylval.number`, but the second didn't, leaving it at whatever the body
+> character/escape had already set. Concretely: a bare `"'"` (nothing
+> else) -- `refill_buffer()` synthesizes a trailing newline since the
+> source doesn't end in one, which `SC_CHAR_BODY`'s `[^\\]` rule consumes
+> as the (raw) body character before genuine EOF is reached in
+> `SC_CHAR_CLOSE` -- returned `yylval.number == 10` (the raw `'\n'` byte)
+> instead of `0`. New test: `Char_CloseEofResetsNumberToZero`.
+>
+> **Round two's re-verification of `'('`/`SC_FUNC_OPEN` against the
+> retrieved original `parseOpenParen()`** turned up nothing further: the
+> original's `isspace()`-based whitespace skip (which, unlike
+> `get_terminator()`'s `is_wspace()`, *does* include `'\n'`) matches the
+> native rules' `[ \t\r\n\v\f]` character class exactly; the `"(::"` case
+> discarding-and-re-scanning whitespace via `yyless(1)` instead of the
+> original's inline consume-and-count was already reasoned through and
+> documented as observably equivalent when this was first converted (see
+> the original Phase 6 entry above); and the bare-`"("`-with-leftover-
+> whitespace fallback was already covered by the "Systematic sweep"
+> below, which explains why it's safe. Numeric literals and identifiers
+> were spot-checked but not re-derived from git history in this pass --
+> they were converted much earlier (Phase 3/4), have been stable across
+> every subsequent phase, don't share the "closing-delimiter reset" or
+> "keyword word-boundary" shape that produced bugs 2 and 4, and already
+> have solid dedicated test coverage
+> (`IntegerLiteral_Table`/`FloatLiteral_Table`/`Float_TrailingDot`/
+> `Range_NotConfusedWithTrailingDotFloat`/`Range_TripleDotNotConfused`).
+>
 > **Systematic sweep for the same bug class.** Bugs 1 and 2 share a root
 > cause: a Flex pattern shaped like "optional/repeated element, then a
 > *specific required* trailing element" (`X*Y` or `X+Y`) has no way to
@@ -1457,13 +1503,18 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 > trailing character to complete, only "zero or more of a restricted
 > class" or "one or more of a restricted class with an already-present
 > fallback for zero," so there was nothing left to find beyond the two
-> fixed here.
+> fixed here in round one; round two's git-history-verified pass over
+> char literals and `'('`/`SC_FUNC_OPEN` found one more (bug 4, above)
+> but nothing beyond it.
 >
 > Verified with the same full cycle as every other checkpoint in this
-> session: `cmake -B build` (fresh reconfigure) + `cmake --build build`,
-> `ctest --test-dir build --output-on-failure` (202 tests, still
-> ASan-instrumented), and a full mudlib `-ftest` boot matching the same
-> known-baseline negative-test error set used throughout.
+> session, after each round: `cmake -B build` (fresh reconfigure) +
+> `cmake --build build`, `ctest --test-dir build --output-on-failure`
+> (203 tests after round two, still ASan-instrumented), and a full mudlib
+> `-ftest` boot matching the same known-baseline negative-test error set
+> used throughout. `test_lexer.cc`'s `TEST_F` count: 81 after round one,
+> 82 after round two (bug 2 has no dedicated test, for the reasons
+> explained above).
 
 ### Phase 7 — mostly done
 

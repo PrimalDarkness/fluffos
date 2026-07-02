@@ -532,6 +532,22 @@ TEST_F(LexerTest, Char_UnterminatedEOF_Error) {
     EXPECT_GT(num_parse_error, 0);
 }
 
+// Regression test for a bug caught during a self-review pass: the
+// original always resets yylval.number to 0 when the closing quote isn't
+// found, EOF included. A bare "'" (nothing else) gets a synthetic
+// trailing newline appended by refill_buffer() (since the source doesn't
+// end in one), which SC_CHAR_BODY's [^\\] rule consumes as the (raw) body
+// character before genuine EOF is reached in SC_CHAR_CLOSE -- so
+// yylval.number must still come back as 0, not the raw '\n' (10) the body
+// step set it to.
+TEST_F(LexerTest, Char_CloseEofResetsNumberToZero) {
+    auto t = Tokenize("'");
+    ASSERT_FALSE(t.empty());
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 0);
+    EXPECT_GT(num_parse_error, 0);
+}
+
 // ============================================================================
 // 4. Operators, punctuation, keywords, identifiers — mechanical single-shape
 //    tokens, covered by table-driven tests rather than one TEST_F apiece.

@@ -514,7 +514,19 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
         }
 <SC_CHAR_CLOSE>"'"     { BEGIN(INITIAL); return L_NUMBER; }
 <SC_CHAR_CLOSE><<EOF>> {
+          // The original's closing-quote check (`if (*outp++ != '\'')`)
+          // resets yylval.number to 0 unconditionally on ANY failure to
+          // find the closing quote, EOF included (its raw-pointer style
+          // doesn't distinguish EOF from any other unexpected byte there).
+          // Bug found during a self-review pass: this rule used to leave
+          // yylval.number at whatever the body char/escape had already
+          // set it to instead of resetting it, observable via e.g. a
+          // source consisting of just "'" -- refill_buffer() synthesizes
+          // a trailing newline, which SC_CHAR_BODY's [^\\] rule consumes
+          // as the (raw) body character before genuine EOF is reached
+          // here, so yylval.number was left at '\n' (10) instead of 0.
           lexerror("Illegal character constant");
+          yylval.number = 0;
           BEGIN(INITIAL);
           return L_NUMBER;
         }
