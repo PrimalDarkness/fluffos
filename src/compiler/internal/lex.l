@@ -4,17 +4,20 @@
  *
  * Whitespace, comments, operators/punctuation, numeric literals,
  * identifiers, '(' compound tokens (array/mapping/function-pointer open),
- * function-pointer $N params, and char literals are matched natively by
- * Flex's DFA (several via exclusive start conditions -- SC_FUNC_OPEN,
- * SC_CHAR_BODY/SC_CHAR_CLOSE, SC_BLOCK_COMMENT). String literals,
- * '#pragma'/'#line' directives, heredocs, and EOF/include-stack popping are
- * triggered by explicit Flex rules but still call into standalone parse*()
- * helpers in lex.cc, which keep their original hand-written,
- * raw-`outp`-reading algorithms unchanged (scratchpad string allocation,
- * UTF-8/unicode escapes, the ring-buffer include stack, dynamic heredoc
- * terminators, etc. were not worth the risk of a full rewrite into native
- * Flex start-condition rules -- see plans/flex-lexer-migration.md Phase 6
- * for the risk/value writeup). Only genuinely invalid input reaches the
+ * function-pointer $N params, char literals, string literals, and
+ * '#pragma'/'#line' directives are all matched natively by Flex's DFA
+ * (several via exclusive start conditions -- SC_FUNC_OPEN,
+ * SC_CHAR_BODY/SC_CHAR_CLOSE, SC_BLOCK_COMMENT, SC_STRING_BODY,
+ * SC_DIRECTIVE_PRAGMA/SC_DIRECTIVE_LINE/SC_DIRECTIVE_SKIP). Only heredocs
+ * and EOF/include-stack popping still trigger explicit Flex rules that call
+ * into standalone parse*() helpers in lex.cc, which keep their original
+ * hand-written, raw-`outp`-reading algorithms unchanged -- a heredoc's
+ * closing terminator is supplied at compile time by the LPC source itself
+ * (e.g. "@END ... END"), not known until then, so it can't be expressed as
+ * a static Flex pattern; the ring-buffer include-stack pop is pure state
+ * bookkeeping, not really "scanning" at all. See
+ * plans/flex-lexer-migration.md for the risk/value writeup and the
+ * per-conversion deviation notes. Only genuinely invalid input reaches the
  * catch-all `.` rule at the bottom.
  *
  * Caveat on comments specifically: the standalone preprocessor
@@ -25,9 +28,14 @@
  * "/*" essentially never reaches SC_BLOCK_COMMENT below; it exists for
  * self-consistency of the grammar (and any direct/non-preprocessed use of
  * the lexer) rather than as a load-bearing part of normal compilation.
- * String literals get no such treatment -- the preprocessor passes quoted
- * text through byte-for-byte (it only avoids macro-expanding inside them),
- * so string escape decoding genuinely happens here.
+ * String literals and '#pragma'/'#line' get no such treatment -- the
+ * preprocessor passes quoted text through byte-for-byte (it only avoids
+ * macro-expanding inside strings), and while it recognizes '#pragma'/
+ * '#line' by name (unlike '#include'/'#define'/etc., which it fully
+ * consumes), it re-emits them into its output rather than acting on them
+ * -- it also synthesizes its own "#line N "file"" markers around every
+ * #include. So both of those genuinely reach the rules below on any file
+ * with a string literal or an #include.
  *
  * Include order: grammar_rules.h MUST come before grammar.autogen.h
  * because grammar.autogen.h references decl_t / func_block_t from it.
@@ -38,18 +46,18 @@
  * the position of the token Flex just matched, since Flex may fetch
  * bytes in bulk and/or peek one extra lookahead character before
  * settling on the longest match. Whenever a rule hands control to one of
- * the raw-`outp`-reading parse*() helpers, it must first rewind `outp` by
- * exactly that unread remainder -- computed via
+ * the remaining raw-`outp`-reading parse*() helpers, it must first rewind
+ * `outp` by exactly that unread remainder -- computed via
  * YY_PENDING_LOOKAHEAD() from Flex's own buffer bookkeeping -- and flush
  * Flex's buffer so the next top-level yylex() call re-reads fresh from the
  * corrected `outp` position. Without this, characters already
  * buffered-but-unconsumed by Flex would be silently skipped by the helper.
  *
- * A handful of these helpers (parseDirective(), parseHeredoc() on its
- * error paths, parseEofOrIncludePop() on include-stack pop) call `yylex()`
- * recursively themselves once they're done, to resume top-level scanning.
- * For those, the flush must happen BEFORE calling the helper, not after --
- * the recursive yylex() call needs Flex's buffer already reset.
+ * parseHeredoc() (on its error paths) and parseEofOrIncludePop() (on
+ * include-stack pop) call `yylex()` recursively themselves once they're
+ * done, to resume top-level scanning. For those, the flush must happen
+ * BEFORE calling the helper, not after -- the recursive yylex() call needs
+ * Flex's buffer already reset.
  */
 #include "base/std.h"
 
@@ -103,6 +111,35 @@ static bool lpc_lex_string_check_overflow(int *out_token) {
   return true;
 }
 
+// Handles the tail of a "#line N ["file"]" or GCC-style "# N ["file"]"
+// directive: `tail` is everything Flex matched after the "line" keyword
+// (or after "#" + whitespace for the keyword-less form), not including the
+// newline. Mirrors the original parseDirective()'s behavior: if there's no
+// leading digit run, silently do nothing (not an error -- matches the
+// original's `if (isdigit(p[0]))` guard with no else branch); the filename
+// is read as raw bytes up to the next '"' with no escape processing,
+// exactly like the original.
+static void lpc_lex_handle_line_directive(const char *tail) {
+  char *end = nullptr;
+  long line_num = strtol(tail, &end, 10);
+  if (end == tail) return;  // no leading digits at all
+  current_line = static_cast<int>(line_num) - 1;
+
+  const char *p = end;
+  while (*p == ' ' || *p == '\t') p++;
+  if (*p != '"') return;
+  p++;
+  const char *fname_start = p;
+  while (*p != '"' && *p != '\0') p++;
+  std::string fname(fname_start, p - fname_start);
+
+  if (current_file) {
+    free_string(const_cast<char *>(current_file));
+  }
+  current_file = make_shared_string(fname.c_str());
+  current_file_id = add_program_file(fname.c_str(), 0);
+}
+
 // YY_INPUT: pull bytes from lex.cc's linked_buf_t ring via this bridge.
 #define YY_INPUT(buf, result, max_size) \
     result = lpc_lex_yy_input(buf, max_size)
@@ -137,12 +174,22 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
  * closing delimiter is fixed; unlike comments, the preprocessor does NOT
  * strip these before the lexer sees them (it only skips over quoted text
  * to avoid macro-expanding inside it), so this one is a genuinely reached
- * part of the grammar. See the '"' open rule below. */
+ * part of the grammar. See the '"' open rule below.
+ * SC_DIRECTIVE_PRAGMA / SC_DIRECTIVE_LINE: the tail of a "#pragma ..." or
+ * "#line N [\"file\"]" directive (also reached for the preprocessor's own
+ * GCC-style "# N [\"file\"]" line markers, emitted around every
+ * #include). Unlike '#include'/'#define'/etc., the preprocessor recognizes
+ * these two by name but re-emits them into its output rather than
+ * consuming them, so they're genuinely reached here. See the directive
+ * rules below. */
 %x SC_FUNC_OPEN
 %x SC_CHAR_BODY
 %x SC_CHAR_CLOSE
 %x SC_BLOCK_COMMENT
 %x SC_STRING_BODY
+%x SC_DIRECTIVE_PRAGMA
+%x SC_DIRECTIVE_LINE
+%x SC_DIRECTIVE_SKIP
 
 %%
 
@@ -549,27 +596,57 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
           return L_FUNCTION_OPEN;
         }
 
-^"#"    {
-          // Anchored to the start of a line -- replaces the hand-written
-          // scanner's `*(outp - 2) == '\n'` check. A '#' NOT at the start
-          // of a line simply won't match this rule and falls through to
-          // the catch-all below, which reports it as illegal (matching the
-          // original's `else { goto badlex; }`).
-          //
-          // Unlike the other lex.l-triggered helpers, parseDirective()
-          // itself calls yylex() recursively once it's done consuming the
-          // directive line (to resume scanning for the next real token),
-          // so the flush must happen BEFORE calling it, not after -- that
-          // recursive yylex() call needs Flex's buffer already reset.
-          outp -= YY_PENDING_LOOKAHEAD();
-          YY_FLUSH_BUFFER;
-          return parseDirective();
+    /* '#pragma'/'#line' directives: fully native, no outp access. Anchored
+     * to the start of a line -- replaces the hand-written scanner's
+     * `*(outp - 2) == '\n'` check. A '#' NOT at the start of a line simply
+     * won't match any of these rules and falls through to the generic `.`
+     * catch-all at the bottom, which reports it as illegal (matching the
+     * original's `else { goto badlex; }`).
+     *
+     * '#include'/'#define'/etc. never reach here: the preprocessor fully
+     * consumes those. It recognizes '#pragma'/'#line' by name too, but
+     * re-emits them verbatim rather than consuming them (and synthesizes
+     * its own "#line N "file"" markers around every #include), so these
+     * rules are genuinely exercised on any file with an #include. Anything
+     * else starting with '#' at line start (a directive the preprocessor
+     * should already have consumed, reached only if the lexer somehow runs
+     * on non-preprocessed input) is silently skipped via SC_DIRECTIVE_SKIP,
+     * matching the original's silent fallthrough for an unrecognized
+     * directive keyword. */
+^"#"[ \t]*"pragma"     { BEGIN(SC_DIRECTIVE_PRAGMA); }
+^"#"[ \t]*"line"[ \t]* { BEGIN(SC_DIRECTIVE_LINE); }
+^"#"[ \t]+/[0-9]        { BEGIN(SC_DIRECTIVE_LINE); }
+^"#"                    { BEGIN(SC_DIRECTIVE_SKIP); }
+
+<SC_DIRECTIVE_PRAGMA>[^\n]* {
+          // Skip leading whitespace robustly (a minor, documented
+          // improvement over the original, which only skipped a single
+          // whitespace character between "pragma" and its argument).
+          char *p = yytext;
+          while (*p == ' ' || *p == '\t') p++;
+          handle_pragma(p);
+          BEGIN(INITIAL);
         }
+<SC_DIRECTIVE_PRAGMA><<EOF>> {
+          handle_pragma(const_cast<char *>(""));
+          BEGIN(INITIAL);
+        }
+
+<SC_DIRECTIVE_LINE>[^\n]* {
+          lpc_lex_handle_line_directive(yytext);
+          BEGIN(INITIAL);
+        }
+<SC_DIRECTIVE_LINE><<EOF>> { BEGIN(INITIAL); }
+
+<SC_DIRECTIVE_SKIP>[^\n]* { BEGIN(INITIAL); }
+<SC_DIRECTIVE_SKIP><<EOF>> { BEGIN(INITIAL); }
 
 "@"     {
           // parseHeredoc() reads the terminator and body straight from
-          // `outp`. Like parseDirective(), its error paths call yylex()
-          // recursively, so flush before calling it, not after.
+          // `outp` (the terminator is supplied at compile time by the LPC
+          // source itself, so it can't be a static Flex pattern). Its
+          // error paths call yylex() recursively, so flush before calling
+          // it, not after.
           outp -= YY_PENDING_LOOKAHEAD();
           YY_FLUSH_BUFFER;
           return parseHeredoc();

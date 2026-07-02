@@ -245,7 +245,6 @@ static int get_terminator(char * /*terminator*/);
 static int get_array_block(char * /*term*/);
 static int get_text_block(char * /*term*/);
 static void deltrail(char * /*sp*/);
-static void handle_pragma(char * /*str*/);
 static void refill_buffer(void);
 static int old_func(void);
 static ident_hash_elem_t *quick_alloc_ident_entry(void);
@@ -693,14 +692,23 @@ static pragma_t our_pragmas[] = {{"strict_types", PRAGMA_STRICT_TYPES},
                                  {"show_error_context", PRAGMA_ERROR_CONTEXT},
                                  {nullptr, 0}};
 
-static void handle_pragma(char *str) {
+void handle_pragma(char *str) {
   int i;
   int no_flag;
 
+  if (!*str) {
+    yywarn("Unknown #pragma, ignored.");
+    return;
+  }
+
   // Ignore trailing whitespaces
   char *p = &str[strlen(str) - 1];
-  while (iswspace(*p)) {
+  while (p >= str && iswspace(*p)) {
     *p-- = '\0';
+  }
+  if (!*str) {
+    yywarn("Unknown #pragma, ignored.");
+    return;
   }
 
   if (strncmp(str, "no_", 3) == 0) {
@@ -1051,99 +1059,6 @@ int lpc_lex_resolve_identifier() {
   }
   yylval.string = scratch_copy(yytext);
   return L_IDENTIFIER;
-}
-
-// Called from lex.l's "#" rule (via a beginning-of-line anchor: the
-// original hand-written check that '#' is preceded by '\n' is subsumed by
-// Flex's own "^" line-start tracking). Handles "#pragma ..." and
-// "#line N [\"file\"]" directives (the only '#' directives the
-// preprocessor doesn't already consume/expand -- the latter is what the
-// preprocessor itself emits when substituting #include'd content, to keep
-// current_line/current_file accurate). Always consumes through the end of
-// the directive line and resumes Flex's top-level scanner for the next
-// real token, since '\n'/whitespace/comments are Flex-only now.
-int parseDirective() {
-  char c;
-  while (is_wspace(c = *outp++)) {
-    ;
-  }
-  char *yyp = yytext;
-  while (c != '\n' && c != LEX_EOF && !isspace(c)) {
-    SAVEC;
-    c = *outp++;
-  }
-  *yyp = '\0';
-  if (yyp > yytext && *(yyp - 1) == '\r') {
-    *(yyp - 1) = '\0';
-  }
-
-  if (strcmp(yytext, "pragma") == 0) {
-    char *sp = outp;
-    while (c != '\n' && c != LEX_EOF) {
-      c = *outp++;
-    }
-    char *end = outp - 1;
-    if (*end == '\n') {
-      *end = '\0';
-    }
-    if (end > sp && *(end - 1) == '\r') {
-      *(end - 1) = '\0';
-    }
-    handle_pragma(sp);
-    if (c == '\n') {
-      *end = '\n';
-    }
-  } else if (strcmp(yytext, "line") == 0 || (yytext[0] != '\0' && isdigit((unsigned char)yytext[0]))) {
-    char *p = yytext;
-    if (strcmp(yytext, "line") == 0) {
-      while (is_wspace(c = *outp++)) {
-        ;
-      }
-      yyp = yytext;
-      while (c != '\n' && c != LEX_EOF && !isspace(c)) {
-        SAVEC;
-        c = *outp++;
-      }
-      *yyp = '\0';
-      p = yytext;
-    }
-    if (p[0] != '\0' && isdigit((unsigned char)p[0])) {
-      int line_num = atoi(p);
-      current_line = line_num - 1;
-
-      // Parse optional filename
-      while (is_wspace(c) && c != '\n' && c != LEX_EOF) {
-        c = *outp++;
-      }
-      if (c == '"') {
-        yyp = yytext;
-        c = *outp++;
-        while (c != '"' && c != '\n' && c != LEX_EOF) {
-          SAVEC;
-          c = *outp++;
-        }
-        *yyp = '\0';
-        if (c == '"') {
-          c = *outp++;
-        }
-        if (current_file) {
-          free_string(const_cast<char *>(current_file));
-        }
-        current_file = make_shared_string(yytext);
-        current_file_id = add_program_file(yytext, 0);
-      }
-    }
-  }
-  // Skip the rest of the line
-  while (c != '\n' && c != LEX_EOF) {
-    c = *outp++;
-  }
-  if (c == LEX_EOF) {
-    *--outp = LEX_EOF;
-  } else {
-    *--outp = '\n';
-  }
-  return yylex();
 }
 
 // Called from lex.l's "@" rule. Handles both heredoc forms: "@TERM ... TERM"

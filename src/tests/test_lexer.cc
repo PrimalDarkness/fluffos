@@ -752,6 +752,39 @@ TEST_F(LexerTest, Directive_Line_UpdatesCurrentLine) {
     EXPECT_EQ(current_line, 101);
 }
 
+// Tokenize()'s own cleanup unconditionally frees/nulls current_file after
+// every call (it owns that lifetime, mirroring prolog()/epilog()), so these
+// can only check current_line here -- not current_file's content -- but
+// that's still a meaningful check: it confirms the quoted-filename branch
+// parses past the filename correctly without corrupting subsequent
+// line-number tracking (and doesn't trip ASan on the fname buffer).
+TEST_F(LexerTest, Directive_Line_WithQuotedFilename) {
+    Tokenize("#line 50 \"other.c\"\nint x;\n");
+    EXPECT_EQ(current_line, 51);
+}
+
+// NOTE: the GCC-style "# N [\"file\"]" line marker (no "line" keyword) is
+// NOT reachable through Tokenize()/the real pipeline -- the standalone
+// preprocessor's own directive-name extraction captures the leading digit
+// run as the (unrecognized) directive name itself rather than leaving it
+// for a "bare digit" fallback, so it never reaches the lexer at all (a
+// preexisting preprocessor limitation, unrelated to this conversion; see
+// the migration plan). lex.l's `^"#"[ \t]+/[0-9]` rule for this form is
+// kept anyway for grammar self-consistency, same rationale as
+// SC_BLOCK_COMMENT, but there's no test for it here since it can't
+// actually be exercised end-to-end.
+
+// Multiple spaces between "pragma" and its argument: a minor, documented
+// robustness improvement over the original (which only skipped a single
+// separating whitespace character, so this used to silently fail to
+// recognize the pragma at all).
+TEST_F(LexerTest, Pragma_MultipleLeadingSpaces) {
+    auto t = Tokenize("#pragma    strict_types\nint\n");
+    ASSERT_GE(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
+    EXPECT_EQ(pragmas & PRAGMA_STRICT_TYPES, PRAGMA_STRICT_TYPES);
+}
+
 // ============================================================================
 // 9. '(' compound tokens & function pointers
 // ============================================================================
