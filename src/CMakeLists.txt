@@ -447,7 +447,7 @@ set(SRC
   "compiler/internal/generate.cc"
   "compiler/internal/icode.cc"
   "${GENERATED_LEXER_FILE}"          # Flex-generated lex.autogen.cc
-  "compiler/internal/lex.cc"         # hand-written shim (removed Phase 6)
+  "compiler/internal/lex_util.cc"    # global state + helpers lex.l calls into
   "compiler/internal/lexer_utils.cc"
   "compiler/internal/preprocessor.cc"
   "compiler/internal/scratchpad.cc"

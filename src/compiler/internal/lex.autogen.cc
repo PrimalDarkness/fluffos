@@ -2465,7 +2465,7 @@ char *yytext_ptr;
  * SC_CHAR_BODY/SC_CHAR_CLOSE, SC_BLOCK_COMMENT, SC_STRING_BODY,
  * SC_DIRECTIVE_PRAGMA/SC_DIRECTIVE_LINE/SC_DIRECTIVE_SKIP). Only heredocs
  * and EOF/include-stack popping still trigger explicit Flex rules that call
- * into standalone parse*() helpers in lex.cc, which keep their original
+ * into standalone parse*() helpers in lex_util.cc, which keep their original
  * hand-written, raw-`outp`-reading algorithms unchanged -- a heredoc's
  * closing terminator is supplied at compile time by the LPC source itself
  * (e.g. "@END ... END"), not known until then, so it can't be expressed as
@@ -2495,7 +2495,7 @@ char *yytext_ptr;
  * Include order: grammar_rules.h MUST come before grammar.autogen.h
  * because grammar.autogen.h references decl_t / func_block_t from it.
  *
- * Buffer synchronization: YY_INPUT below reads directly from lex.cc's
+ * Buffer synchronization: YY_INPUT below reads directly from lex_util.cc's
  * ring buffer (via outp/lpc_lex_yy_input), so `outp` always reflects the
  * total number of bytes ever handed to Flex -- which can run ahead of
  * the position of the token Flex just matched, since Flex may fetch
@@ -2602,11 +2602,11 @@ static void lpc_lex_handle_line_directive(const char *tail) {
 static std::string heredoc_terminator;
 static bool heredoc_is_array = false;
 
-// YY_INPUT: pull bytes from lex.cc's linked_buf_t ring via this bridge.
+// YY_INPUT: pull bytes from lex_util.cc's linked_buf_t ring via this bridge.
 #define YY_INPUT(buf, result, max_size) \
     result = lpc_lex_yy_input(buf, max_size)
 
-// Declared here; defined in lex.cc. Bridges Flex's buffer-fill requests to
+// Declared here; defined in lex_util.cc. Bridges Flex's buffer-fill requests to
 // the existing ring-buffer, advancing `outp` for every byte handed to Flex.
 extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 

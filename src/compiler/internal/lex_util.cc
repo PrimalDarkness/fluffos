@@ -1,5 +1,7 @@
 /*
- * File: lex.c
+ * File: lex_util.cc (originally lex.c / lex.cc; renamed once the Flex
+ * migration in lex.l left only global lexer state and non-scanning
+ * helpers here -- see plans/flex-lexer-migration.md)
  *
  * Revision:
  * 93-06-27 (Robocoder):
