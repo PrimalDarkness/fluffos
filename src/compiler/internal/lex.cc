@@ -99,13 +99,7 @@ std::unique_ptr<LexStream> current_stream = nullptr;
 }  // namespace
 
 int lex_fatal;
-static int defines_need_freed = 0;
 static char *last_nl;
-static int nexpands = 0;
-
-#define EXPANDMAX 25000
-static char *expands[EXPANDMAX];
-static int expand_depth = 0;
 
 // yytext is now defined by the Flex-generated lex.autogen.cc.
 // YYLMAX (8192) >= MAXLINE (4096) so existing writes are safe.
@@ -243,7 +237,6 @@ static linked_buf_t *cur_lbuf;
 static void add_input(const char * /*p*/);
 static int get_array_block(char * /*term*/);
 static int get_text_block(char * /*term*/);
-static void deltrail(char * /*sp*/);
 static void refill_buffer(void);
 static int old_func(void);
 static ident_hash_elem_t *quick_alloc_ident_entry(void);
@@ -619,25 +612,10 @@ static int get_text_block(char *term) {
 // may already be one byte past `last_nl + 1` -- an exact-equality check
 // would be skipped entirely, causing refill_buffer() to never fire.
 void lpc_lex_newline() {
-  nexpands = 0;
   current_line++;
   total_lines++;
   if (outp >= last_nl + 1) {
     refill_buffer();
-  }
-}
-
-static void deltrail(char *sp) {
-  char *p;
-
-  p = sp;
-  if (!*p) {
-    lexerror("Illegal # command");
-  } else {
-    while (*p && !uisspace(*p)) {
-      p++;
-    }
-    *p = 0;
   }
 }
 
@@ -1091,10 +1069,6 @@ int parseHeredoc(const char *terminator, int is_array) {
   }
 }
 
-/* To halt execution when a #breakpoint line is encountered, set a breakpoint
-   at this function */
-static void lex_breakpoint() {}
-
 // Shared "illegal character" fallback: reports (in DEBUG builds) and
 // returns the same placeholder token the original inline `badlex:` label
 // did. Called both from yylex_inner()'s remaining catch-all default case
@@ -1129,7 +1103,6 @@ int parseEofOrIncludePop() {
        to the file we're returning to */
     current_line_base += current_line - current_line_saved;
     free_string(current_file);
-    nexpands = 0;
     if (outp >= cur_lbuf->buf_end) {
       linked_buf_t *prev_lbuf;
       if ((prev_lbuf = cur_lbuf->prev)) {
@@ -1255,7 +1228,6 @@ void start_new_file(std::unique_ptr<LexStream> stream) {
   cur_lbuf->outp = cur_lbuf->buf_end = outp = cur_lbuf->buf + (DEFMAX >> 1);
   *(last_nl = outp - 1) = '\n';
   pragmas = DEFAULT_PRAGMAS;
-  nexpands = 0;
   incnum = 0;
   current_line = 1;
   current_line_base = 0;

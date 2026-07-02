@@ -5,12 +5,7 @@
 
 #define DEFMAX 65536  // at least 4 times MAXLINE
 #define MAXLINE 4096
-#define MLEN 4096
-#define NSIZE 256
 #define MAX_INSTRS 512
-#define EXPANDMAX 25000
-#define NARGS 25
-#define MARKS '@'
 
 #define PRAGMA_STRICT_TYPES 1
 #define PRAGMA_WARNINGS 2
