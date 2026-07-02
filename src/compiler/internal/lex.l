@@ -5,17 +5,29 @@
  * Whitespace, comments, operators/punctuation, numeric literals,
  * identifiers, '(' compound tokens (array/mapping/function-pointer open),
  * function-pointer $N params, and char literals are matched natively by
- * Flex's DFA (the last three via exclusive start conditions -- SC_FUNC_OPEN,
- * SC_CHAR_BODY/SC_CHAR_CLOSE). String literals, '#pragma'/'#line'
- * directives, heredocs, and EOF/include-stack popping are triggered by
- * explicit Flex rules but still call into standalone parse*() helpers in
- * lex.cc, which keep their original hand-written, raw-`outp`-reading
- * algorithms unchanged (scratchpad string allocation, UTF-8/unicode
- * escapes, the ring-buffer include stack, dynamic heredoc terminators, etc.
- * were not worth the risk of a full rewrite into native Flex start-condition
- * rules -- see plans/flex-lexer-migration.md Phase 6 for the risk/value
- * writeup). Only genuinely invalid input reaches the catch-all `.` rule at
- * the bottom.
+ * Flex's DFA (several via exclusive start conditions -- SC_FUNC_OPEN,
+ * SC_CHAR_BODY/SC_CHAR_CLOSE, SC_BLOCK_COMMENT). String literals,
+ * '#pragma'/'#line' directives, heredocs, and EOF/include-stack popping are
+ * triggered by explicit Flex rules but still call into standalone parse*()
+ * helpers in lex.cc, which keep their original hand-written,
+ * raw-`outp`-reading algorithms unchanged (scratchpad string allocation,
+ * UTF-8/unicode escapes, the ring-buffer include stack, dynamic heredoc
+ * terminators, etc. were not worth the risk of a full rewrite into native
+ * Flex start-condition rules -- see plans/flex-lexer-migration.md Phase 6
+ * for the risk/value writeup). Only genuinely invalid input reaches the
+ * catch-all `.` rule at the bottom.
+ *
+ * Caveat on comments specifically: the standalone preprocessor
+ * (preprocessor.cc) already strips both "/* ... * /"-style and "//"-style
+ * comments from its output before the lexer ever runs (replacing a block
+ * comment with a single space, eliding a line comment outright -- see
+ * LpcPreprocessor::run()). So in the actual compile pipeline, a literal
+ * "/*" essentially never reaches SC_BLOCK_COMMENT below; it exists for
+ * self-consistency of the grammar (and any direct/non-preprocessed use of
+ * the lexer) rather than as a load-bearing part of normal compilation.
+ * String literals get no such treatment -- the preprocessor passes quoted
+ * text through byte-for-byte (it only avoids macro-expanding inside them),
+ * so string escape decoding genuinely happens here.
  *
  * Include order: grammar_rules.h MUST come before grammar.autogen.h
  * because grammar.autogen.h references decl_t / func_block_t from it.
@@ -26,8 +38,8 @@
  * the position of the token Flex just matched, since Flex may fetch
  * bytes in bulk and/or peek one extra lookahead character before
  * settling on the longest match. Whenever a rule hands control to one of
- * the raw-`outp`-reading parse*() helpers (or skip_comment()), it must
- * first rewind `outp` by exactly that unread remainder -- computed via
+ * the raw-`outp`-reading parse*() helpers, it must first rewind `outp` by
+ * exactly that unread remainder -- computed via
  * YY_PENDING_LOOKAHEAD() from Flex's own buffer bookkeeping -- and flush
  * Flex's buffer so the next top-level yylex() call re-reads fresh from the
  * corrected `outp` position. Without this, characters already
@@ -85,22 +97,40 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
  * decide whether this is a named function reference "(: name" or an
  * anonymous function literal "(: expr :)". See the "(" rules below.
  * SC_CHAR_BODY / SC_CHAR_CLOSE: character literal 'c' -- exactly one body
- * char/escape, then a closing quote. See the "'" rule below. */
+ * char/escape, then a closing quote. See the "'" rule below.
+ * SC_BLOCK_COMMENT: a C-style block comment. Unlike heredocs, the closing
+ * delimiter is fixed (not a runtime-supplied terminator), so this is a good
+ * native-Flex fit despite scanning an unbounded body. See the block-comment
+ * open rule below. */
 %x SC_FUNC_OPEN
 %x SC_CHAR_BODY
 %x SC_CHAR_CLOSE
+%x SC_BLOCK_COMMENT
 
 %%
 
 [ \t\f\v\r] { /* ignore */ }
 \n          { lpc_lex_newline(); }
 
-"/*"        {
-              outp -= YY_PENDING_LOOKAHEAD();
-              skip_comment();
-              YY_FLUSH_BUFFER;
-            }
+"/*"        { BEGIN(SC_BLOCK_COMMENT); }
 "//"[^\n]*  { /* line comment; trailing newline handled by the \n rule */ }
+
+    /* Block comment body: matched natively, no outp access. A lone slash
+     * is kept out of the ordinary-run pattern below (it gets its own rule
+     * instead) so that a nested comment-open sequence starting right after
+     * some other character is still recognized as its own two-character
+     * unit and triggers the warning, rather than the slash being swept up
+     * together with the preceding character by the catch-all run. */
+<SC_BLOCK_COMMENT>"/*"      { yywarn("/* found in comment."); }
+<SC_BLOCK_COMMENT>"*"+"/"   { BEGIN(INITIAL); }
+<SC_BLOCK_COMMENT>"*"+      { /* run of '*' not (yet) followed by the closing '/' */ }
+<SC_BLOCK_COMMENT>\n        { current_line++; }
+<SC_BLOCK_COMMENT>[^*/\n]+  { /* ordinary comment text */ }
+<SC_BLOCK_COMMENT>"/"       { /* lone '/', not the start of a nested "/*" */ }
+<SC_BLOCK_COMMENT><<EOF>>   {
+              lexerror("End of file in a comment");
+              BEGIN(INITIAL);
+            }
 
 "0"[xX][0-9a-fA-F](_?[0-9a-fA-F])* {
               auto s = lpc_strip_underscores(yytext + 2, yyleng - 2);

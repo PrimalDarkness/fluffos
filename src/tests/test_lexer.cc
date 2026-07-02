@@ -575,6 +575,16 @@ TEST_F(LexerTest, Comment_NestedSlashStarInsideBlock_Warning) {
     EXPECT_EQ(t[0].number, 42);
 }
 
+// Multiple consecutive '*' immediately before the closing '/' (e.g. "**/")
+// must still close the comment -- regression test for the native
+// "*"+"/" rule (as opposed to a single "*" "/" pair).
+TEST_F(LexerTest, Comment_MultipleStarsBeforeClose) {
+    auto t = Tokenize("/** multi-star **/ 42\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 42);
+}
+
 TEST_F(LexerTest, Comment_UnterminatedBlock_EOF_Error) {
     auto t = Tokenize("/* unterminated\n");
     EXPECT_TRUE(t.empty());

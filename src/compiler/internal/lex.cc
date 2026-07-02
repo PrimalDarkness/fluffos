@@ -244,14 +244,9 @@ static void add_input(const char * /*p*/);
 static int get_terminator(char * /*terminator*/);
 static int get_array_block(char * /*term*/);
 static int get_text_block(char * /*term*/);
-static void skip_line(void);
-void skip_comment(void);  // called from lex.l once "/*" is matched by Flex
 static void deltrail(char * /*sp*/);
 static void handle_pragma(char * /*str*/);
-static int cmygetc(void);
-static void refill_on_continuation(void);
 static void refill_buffer(void);
-static char exgetc(void);
 static int old_func(void);
 static ident_hash_elem_t *quick_alloc_ident_entry(void);
 
@@ -649,63 +644,6 @@ static int get_text_block(char *term) {
   }
 
   return res;
-}
-
-static void skip_line() {
-  unsigned char c;
-  char *yyp = outp;
-
-  while (((c = *yyp++) != '\n') && (c != LEX_EOF)) {
-    ;
-  }
-
-  /* Next read of this '\n' will do refill_buffer() if neccesary */
-  if (c == '\n') {
-    yyp--;
-  }
-  outp = yyp;
-}
-
-void skip_comment() {
-  unsigned char c = '*';
-  char *yyp = outp;
-
-  for (;;) {
-    while ((c = *yyp++) != '*') {
-      if (c == LEX_EOF) {
-        outp = --yyp;
-        lexerror("End of file in a comment");
-        return;
-      }
-      if (c == '\n') {
-        nexpands = 0;
-        current_line++;
-        if (yyp == last_nl + 1) {
-          outp = yyp;
-          refill_buffer();
-          yyp = outp;
-        }
-      }
-    }
-    if (*(yyp - 2) == '/') {
-      yywarn("/* found in comment.");
-    }
-    do {
-      if ((c = *yyp++) == '/') {
-        outp = yyp;
-        return;
-      }
-      if (c == '\n') {
-        nexpands = 0;
-        current_line++;
-        if (yyp == last_nl + 1) {
-          outp = yyp;
-          refill_buffer();
-          yyp = outp;
-        }
-      }
-    } while (c == '*');
-  }
 }
 
 // Called from lex.l's "\n" rule (Phase 3+): mirrors the newline bookkeeping
@@ -1834,49 +1772,6 @@ const char *query_instr_name(int instr) {
   } else {
     sprintf(num_buf, "op%d", instr);
     return num_buf;
-  }
-}
-
-
-
-#define get_next_char(c) \
-  if ((c = *outp++) == '\n' && outp == last_nl + 1) refill_buffer()
-
-#define GETALPHA(p, q, m, e)              \
-  if (*p == '_' || uisalpha(*p)) {        \
-    while (isalunum((unsigned char)*p)) { \
-      *q = *p++;                          \
-      if (q < (m))                        \
-        q++;                              \
-      else {                              \
-        lexerror("Name too long");        \
-        return;                           \
-      }                                   \
-    }                                     \
-  } else                                  \
-    lexerror(e);                          \
-  *q++ = 0
-
-static int cmygetc() {
-  int c;
-
-  for (;;) {
-    get_next_char(c);
-    if (c == '/') {
-      switch (*outp++) {
-        case '*':
-          skip_comment();
-          break;
-        case '/':
-          skip_line();
-          break;
-        default:
-          outp--;
-          return c;
-      }
-    } else {
-      return c;
-    }
   }
 }
 
