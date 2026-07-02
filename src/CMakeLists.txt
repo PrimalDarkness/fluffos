@@ -447,8 +447,7 @@ set(SRC
   "compiler/internal/generate.cc"
   "compiler/internal/icode.cc"
   "${GENERATED_LEXER_FILE}"          # Flex-generated lex.autogen.cc
-  "compiler/internal/lex_util.cc"    # global state + helpers lex.l calls into
-  "compiler/internal/lexer_utils.cc"
+  "compiler/internal/lexer_utils.cc" # global state + helpers lex.l calls into, plus predefines/include-path support
   "compiler/internal/preprocessor.cc"
   "compiler/internal/scratchpad.cc"
   "compiler/internal/trees.cc"

@@ -18,7 +18,7 @@
  *   - #if / #ifdef / #ifndef / #elif / #else / #endif
  *   - Line splicing (backslash-newline)
  *   - // and / * ... * / comments (stripped / collapsed to a space)
- *   - #include — emitted as a comment (driver lex_util.cc handles real inclusion)
+ *   - #include — emitted as a comment (driver lexer_utils.cc handles real inclusion)
  *   - Macro expansion (object-like and function-like, with recursion guard)
  *
  * Usage:

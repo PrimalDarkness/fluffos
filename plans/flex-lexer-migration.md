@@ -1524,3 +1524,56 @@ cd testsuite && ../build/src/driver etc/config.test -ftest
 - [x] Remove `yylex_inner()` declaration from `lex.h` (already gone since Phase 5)
 - [x] Sanitizer-clean build + full test suite (the default `build/` dir is already `-fsanitize=address,undefined`; 199 tests passing)
 - [ ] Test Flex-absent fallback (`-DFLEX_EXECUTABLE=/dev/null`) — attempted, inconclusive (see the Phase 7 note above for why); still open
+
+### Phase 7, follow-up — `lex_util.cc` merged into `lexer_utils.cc`
+
+The codebase already had a separate `compiler/internal/lexer_utils.cc` /
+`lexer_utils.h` pair (predefines registry + include-path resolution — support
+code for the standalone preprocessor, unrelated to Flex but living in the
+same "lexer support" role). Having two adjacent files both named
+"lex*_utils" for overlapping purposes was redundant, so at the user's
+request `lex_util.cc`'s entire contents (global lexer state, identifier hash
+table, ring-buffer management, heredoc body-matching helpers, pragma/error-
+context handling — everything documented under Phase 7 above) were appended
+into `lexer_utils.cc`, and `lex_util.cc` was deleted outright.
+
+Mechanics:
+- `lexer_utils.h` was left unchanged (its predefines/include-path interface
+  doesn't overlap with anything `lex_util.cc` declared — those symbols are
+  all already declared in `lex.h`, the shared public interface).
+- Include lists were unioned and deduplicated; both files already included
+  `compiler/internal/lex.h`, `vm/vm.h`, and `compiler.h`, which was a good
+  sign the merge would be low-risk.
+- Both files had their own anonymous `namespace { ... }` block for private
+  file-local state (`current_stream` in the old `lex_util.cc`; `predefines`/
+  `inc_list`/`inc_path`/`merge()` in `lexer_utils.cc`) — legal to keep as two
+  separate `namespace { }` blocks in one translation unit since anonymous
+  namespaces in the same file merge into the same unnamed namespace and
+  there were no name collisions between the two sets.
+- The one duplicated declaration (`extern const char *check_valid_path(...)`,
+  present near-identically in both files) was kept once.
+- `src/CMakeLists.txt`: removed the `"compiler/internal/lex_util.cc"` SRC
+  entry; `"compiler/internal/lexer_utils.cc"`'s existing entry now carries
+  an updated comment noting it holds both roles.
+- Updated every remaining by-name comment reference to `lex_util.cc` (in
+  `lex.l`'s file header and inline comments, `lex.h`'s `lexerror()`
+  declaration comment, `preprocessor.h`'s design-notes comment, and
+  `mainlib.cc`'s two `print_all_predefines()` call-site comments) to say
+  `lexer_utils.cc` instead. `lex.autogen.cc` (Flex-generated) still has the
+  old name in its copied-through comments until the next `lex.l` rebuild
+  regenerates it — not hand-edited, since it's a build artifact.
+
+Verified with the same full cycle as every other checkpoint in this
+session: fresh `cmake --build build` (clean, no new warnings beyond
+pre-existing ones), the full `lexer_tests` suite (82/82 passing) and
+`compiler_tests` suite (114/114 passing, includes the `lpc_tests`/
+`ofile_tests`/error-case suites in the same binary), and a full mudlib
+`-ftest` boot via `build/src/driver etc/config.test -ftest` — output
+matched the same known-baseline negative-test error set used throughout
+this session (`bad_utf8_*.c`, `bad_at_block.c`, etc., all expected
+compiler-error tests), ending in "Checks succeeded." and a clean shutdown.
+
+No behavior changed by this step — it is a pure file-layout consolidation
+(a `git mv` in spirit, expressed as a manual merge since it also had to
+absorb `lexer_utils.cc`'s pre-existing content). `lex_util.cc` no longer
+exists; all of its content now lives in `lexer_utils.cc`.
