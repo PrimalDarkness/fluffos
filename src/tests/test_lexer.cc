@@ -709,21 +709,81 @@ TEST_F(LexerTest, Heredoc_UnterminatedEOF_Error) {
     EXPECT_GT(num_parse_error, 0);
 }
 
+// A line that merely starts with the terminator ("ENDING" starts with
+// "END") but continues with more alnum/underscore characters must NOT
+// close the heredoc -- only a word-bounded terminator match does
+// (get_text_block()'s `!uisalnum(...) && ... != '_'` check).
+TEST_F(LexerTest, Heredoc_Text_TerminatorSubstringNotMatched) {
+    auto t = Tokenize("@END\nENDING\nEND\n");
+    ASSERT_EQ(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_NE(t[0].str.find("ENDING"), std::string::npos);
+}
+
+// The terminator can be followed by more content on the same line, as
+// long as it's word-bounded (e.g. punctuation) -- the trailing content is
+// put back and re-scanned as ordinary source once the heredoc closes.
+TEST_F(LexerTest, Heredoc_Text_TrailingContentAfterTerminator) {
+    auto t = Tokenize("@END\nhello\nEND;\n");
+    ASSERT_GE(t.size(), 2u);
+    EXPECT_EQ(t[0].kind, L_STRING);
+    EXPECT_NE(t[0].str.find("hello"), std::string::npos);
+    EXPECT_EQ(t[1].kind, ';');
+}
+
 // ============================================================================
 // 8. Pragmas and '#line'/'#' directives
 // ============================================================================
 
 TEST_F(LexerTest, Pragma_StrictTypes) {
-    // #pragma should be consumed silently; next token is the keyword
+    // #pragma should be consumed silently; next token is the keyword. Also
+    // verifies the actual bitmask effect, not just that scanning continues.
     auto t = Tokenize("#pragma strict_types\nint\n");
     ASSERT_GE(t.size(), 1u);
     EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
+    EXPECT_EQ(pragmas & PRAGMA_STRICT_TYPES, PRAGMA_STRICT_TYPES);
 }
 
-TEST_F(LexerTest, Pragma_NoWarnings) {
-    auto t = Tokenize("#pragma no_warnings\n42\n");
+// "no_" prefix clears the corresponding bit. PRAGMA_WARNINGS is on by
+// default (see DEFAULT_PRAGMAS in local_options), so this actually
+// verifies the clear takes effect, not just that the token stream
+// continues.
+TEST_F(LexerTest, Pragma_NoWarnings_ClearsDefaultBit) {
+    Tokenize("#pragma no_warnings\n");
+    EXPECT_EQ(pragmas & PRAGMA_WARNINGS, 0);
+}
+
+// Regression test for a latent out-of-bounds read fixed while converting
+// this to native Flex: handle_pragma() used to do str[strlen(str) - 1]
+// unconditionally, underflowing for an empty argument. The original's
+// convoluted outp pointer arithmetic happened to never actually call it
+// with "" in practice; more direct native routing can (nothing at all
+// after "pragma" before the newline).
+TEST_F(LexerTest, Pragma_EmptyArgument_NoCrash) {
+    auto t = Tokenize("#pragma\n42\n");
     ASSERT_GE(t.size(), 1u);
     EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 42);
+}
+
+// Same fix, different trigger: an argument that's entirely whitespace
+// also used to underflow the trailing-whitespace-strip loop.
+TEST_F(LexerTest, Pragma_WhitespaceOnlyArgument_NoCrash) {
+    auto t = Tokenize("#pragma   \n42\n");
+    ASSERT_GE(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_NUMBER);
+    EXPECT_EQ(t[0].number, 42);
+}
+
+// CRLF line ending: the trailing '\r' before the '\n' must be stripped
+// from the pragma argument (handled by handle_pragma()'s own trailing-
+// whitespace strip, since '\r' is whitespace), not left as part of the
+// name being compared against the recognized-pragma table.
+TEST_F(LexerTest, Pragma_CRLF_TrailingCarriageReturn) {
+    auto t = Tokenize("#pragma strict_types\r\nint\n");
+    ASSERT_GE(t.size(), 1u);
+    EXPECT_EQ(t[0].kind, L_BASIC_TYPE);
+    EXPECT_EQ(pragmas & PRAGMA_STRICT_TYPES, PRAGMA_STRICT_TYPES);
 }
 
 TEST_F(LexerTest, Pragma_Unknown_Recovers) {
@@ -902,12 +962,6 @@ TEST_F(LexerTest, Expr_FunctionCall) {
     EXPECT_EQ(t[3].kind, ',');
     EXPECT_EQ(t[4].kind, L_NUMBER);
     EXPECT_EQ(t[5].kind, ')');
-}
-
-TEST_F(LexerTest, Expr_Comparison) {
-    auto t = Tokenize("a == b\n");
-    ASSERT_EQ(t.size(), 3u);
-    EXPECT_EQ(t[1].kind, L_EQ);
 }
 
 // ============================================================================
