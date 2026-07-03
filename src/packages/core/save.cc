@@ -1,6 +1,7 @@
 // This file implements save_* and restore_* efuns
 
 #include "base/package_api.h"
+#include <string>
 
 #ifdef F_SAVE_OBJECT
 void f_save_object() {
@@ -49,16 +50,10 @@ void f_save_object() {
  * would write it.
  */
 char *save_variable(svalue_t *var) {
-  int the_size;
-  char *new_str, *p;
-
-  save_svalue_depth = 0;
-  the_size = svalue_save_size(var);
-  new_str = new_string(the_size - 1, "save_variable");
-  *new_str = '\0';
-  p = new_str;
-  save_svalue(var, &p);
-  DEBUG_CHECK(p - new_str != the_size - 1, "Length miscalculated in save_variable");
+  std::string buf;
+  save_svalue_to_string(var, buf, 0);
+  char *new_str = new_string(buf.size(), "save_variable");
+  memcpy(new_str, buf.c_str(), buf.size() + 1);
   return new_str;
 }
 

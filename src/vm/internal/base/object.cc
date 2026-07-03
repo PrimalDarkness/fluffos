@@ -10,6 +10,7 @@
 #endif
 #include <stdlib.h>
 #include <sstream>
+#include <string>
 #include <unistd.h>
 #include <vector>
 #include <zlib.h>
@@ -1342,6 +1343,91 @@ void restore_object_from_line(object_t *ob, char *line, int noclear) {
   }
 }
 
+// Single-pass serialization of an svalue into a std::string. Eliminates the
+// two-pass svalue_save_size -> save_svalue pattern and the intermediate malloc.
+void save_svalue_to_string(svalue_t *v, std::string &out, int depth) {
+  switch (v->type) {
+    case T_STRING: {
+      const char *str = v->u.string;
+      char c;
+      out += '"';
+      while ((c = *str++)) {
+        if (c == '"' || c == '\\' || c == '\r') {
+          out += '\\';
+          out += c;
+        } else {
+          out += (c == '\n') ? '\r' : c;
+        }
+      }
+      out += '"';
+      return;
+    }
+    case T_ARRAY: {
+      if (depth >= MAX_SAVE_SVALUE_DEPTH) {
+        too_deep_save_error();
+      }
+      int i = v->u.arr->size;
+      svalue_t *sv = v->u.arr->item;
+      out += "({";
+      while (i--) {
+        save_svalue_to_string(sv++, out, depth + 1);
+        out += ',';
+      }
+      out += "})";
+      return;
+    }
+    case T_CLASS: {
+      if (depth >= MAX_SAVE_SVALUE_DEPTH) {
+        too_deep_save_error();
+      }
+      int i = v->u.arr->size;
+      svalue_t *sv = v->u.arr->item;
+      out += "(/";
+      while (i--) {
+        save_svalue_to_string(sv++, out, depth + 1);
+        out += ',';
+      }
+      out += "/)";
+      return;
+    }
+    case T_NUMBER: {
+      char buf[32];
+      int n = sprintf(buf, "%" LPC_INT_FMTSTR_P, v->u.number);
+      out.append(buf, n);
+      return;
+    }
+    case T_REAL: {
+      char buf[64];
+      int n = sprintf(buf, "%" LPC_FLOAT_FMTSTR_P, v->u.real);
+      out.append(buf, n);
+      return;
+    }
+    case T_MAPPING: {
+      if (depth >= MAX_SAVE_SVALUE_DEPTH) {
+        too_deep_save_error();
+      }
+      int j = v->u.map->table_size;
+      mapping_node_t **a = v->u.map->table, *elt;
+      out += "([";
+      do {
+        for (elt = a[j]; elt; elt = elt->next) {
+          save_svalue_to_string(elt->values, out, depth + 1);
+          out += ':';
+          save_svalue_to_string(elt->values + 1, out, depth + 1);
+          out += ',';
+        }
+      } while (j--);
+      out += "])";
+      return;
+    }
+    case T_OBJECT:
+    case T_FUNCTION:
+      break;
+    default:
+      debug_message("save_svalue: unknown type %d ignored.\n", v->type);
+  }
+}
+
 /*
  * Save an object to a file.
  * The routine checks with the function "valid_write()" in /obj/master.c
@@ -1350,16 +1436,12 @@ void restore_object_from_line(object_t *ob, char *line, int noclear) {
  */
 static int save_object_recurse(program_t *prog, svalue_t **svp, int type, int save_zeros, FILE *f,
                                gzFile gzf) {
-  int i;
   int textsize = 1;
-  int tmp;
-  int theSize;
-  int oldSize;
-  char *new_str, *p;
 
-  for (i = 0; i < prog->num_inherited; i++) {
-    if (!(tmp = save_object_recurse(prog->inherit[i].prog, svp, prog->inherit[i].type_mod | type,
-                                    save_zeros, f, gzf))) {
+  for (int i = 0; i < prog->num_inherited; i++) {
+    int tmp = save_object_recurse(prog->inherit[i].prog, svp, prog->inherit[i].type_mod | type,
+                                   save_zeros, f, gzf);
+    if (!tmp) {
       return 0;
     }
     textsize += tmp;
@@ -1368,49 +1450,33 @@ static int save_object_recurse(program_t *prog, svalue_t **svp, int type, int sa
     (*svp) += prog->num_variables_defined;
     return 1;
   }
-  oldSize = -1;
-  new_str = nullptr;
-  for (i = 0; i < prog->num_variables_defined; i++) {
+
+  std::string val;
+  val.reserve(256);
+
+  for (int i = 0; i < prog->num_variables_defined; i++) {
     if (prog->variable_types[i] & DECL_NOSAVE) {
       (*svp)++;
       continue;
     }
-    save_svalue_depth = 0;
-    theSize = svalue_save_size(*svp);
+    val.clear();
+    save_svalue_to_string((*svp)++, val, 0);
 
-    // Try not to malloc/free too much.
-    if (theSize > oldSize) {
-      if (new_str) {
-        FREE(new_str);
-      }
-      new_str = reinterpret_cast<char *>(DMALLOC(theSize, TAG_PERMANENT, "save_object: 2"));
-      oldSize = theSize;
-    }
-
-    *new_str = '\0';
-    p = new_str;
-    save_svalue((*svp)++, &p);
-    DEBUG_CHECK(p - new_str != theSize - 1, "Length miscalculated in save_object!");
     /* FIXME: shouldn't use fprintf() */
-    if (save_zeros || new_str[0] != '0' || new_str[1] != 0) { /* Armidale */
-      textsize += theSize;
-      textsize += strlen(prog->variable_table[i]);
-      textsize += 2;
+    if (save_zeros || val != "0") { /* Armidale */
+      const char *varname = prog->variable_table[i];
+      textsize += val.size() + strlen(varname) + 2;
       int result;
       if (gzf) {
-        result = gzprintf(gzf, "%s %s\n", prog->variable_table[i], new_str);
+        result = gzprintf(gzf, "%s %s\n", varname, val.c_str());
       } else {
-        result = fprintf(f, "%s %s\n", prog->variable_table[i], new_str);
+        result = fprintf(f, "%s %s\n", varname, val.c_str());
       }
       if (result < 0) {
         debug_perror("save_object: printf", nullptr);
-        FREE(new_str);
         return 0;
       }
     }
-  }
-  if (new_str) {
-    FREE(new_str);
   }
   return textsize;
 }
@@ -1424,17 +1490,12 @@ static int save_object_recurse(program_t *prog, svalue_t **svp, int type, int sa
 
 static int save_object_recurse_str(program_t *prog, svalue_t **svp, int type, int save_zeros,
                                    char *buf, int bufsize) {
-  int i;
   int textsize = 1;
-  int tmp;
-  int theSize;
-  int oldSize;
-  char *new_str, *p;
 
-  for (i = 0; i < prog->num_inherited; i++) {
-    if (!(tmp =
-              save_object_recurse_str(prog->inherit[i].prog, svp, prog->inherit[i].type_mod | type,
-                                      save_zeros, buf + textsize - 1, bufsize))) {
+  for (int i = 0; i < prog->num_inherited; i++) {
+    int tmp = save_object_recurse_str(prog->inherit[i].prog, svp, prog->inherit[i].type_mod | type,
+                                      save_zeros, buf + textsize - 1, bufsize);
+    if (!tmp) {
       return 0;
     }
     textsize += tmp - 1;
@@ -1443,45 +1504,31 @@ static int save_object_recurse_str(program_t *prog, svalue_t **svp, int type, in
     (*svp) += prog->num_variables_defined;
     return 1;
   }
-  oldSize = -1;
-  new_str = nullptr;
-  for (i = 0; i < prog->num_variables_defined; i++) {
+
+  std::string val;
+  val.reserve(256);
+
+  for (int i = 0; i < prog->num_variables_defined; i++) {
     if (prog->variable_types[i] & DECL_NOSAVE) {
       (*svp)++;
       continue;
     }
-    save_svalue_depth = 0;
-    theSize = svalue_save_size(*svp);
-    if (textsize + theSize + 2 + strlen(prog->variable_table[i]) > bufsize) {
-      return 0;
-    }
-    // Try not to malloc/free too much.
+    val.clear();
+    save_svalue_to_string((*svp)++, val, 0);
 
-    if (theSize > oldSize) {
-      if (new_str) {
-        FREE(new_str);
-      }
-      new_str = reinterpret_cast<char *>(DMALLOC(theSize, TAG_PERMANENT, "save_object: 2"));
-      oldSize = theSize;
-    }
-
-    *new_str = '\0';
-    p = new_str;
-    save_svalue((*svp)++, &p);
-    DEBUG_CHECK(p - new_str != theSize - 1, "Length miscalculated in save_object!");
-    if (save_zeros || new_str[0] != '0' || new_str[1] != 0) { /* Armidale */
-      if (sprintf(buf + textsize - 1, "%s %s\n", prog->variable_table[i], new_str) < 0) {
-        debug_perror("save_object: fprintf", nullptr);
-        FREE(new_str);
+    if (save_zeros || val != "0") { /* Armidale */
+      const char *varname = prog->variable_table[i];
+      int needed = static_cast<int>(val.size()) + static_cast<int>(strlen(varname)) + 2;
+      if (textsize + needed > bufsize) {
         return 0;
       }
-      textsize += theSize;
-      textsize += strlen(prog->variable_table[i]);
-      textsize++;
+      int written = sprintf(buf + textsize - 1, "%s %s\n", varname, val.c_str());
+      if (written < 0) {
+        debug_perror("save_object: fprintf", nullptr);
+        return 0;
+      }
+      textsize += written;
     }
-  }
-  if (new_str) {
-    FREE(new_str);
   }
   return textsize;
 }

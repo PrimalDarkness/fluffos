@@ -958,22 +958,19 @@ int socket_write(int fd, svalue_t *message, const char *name) {
         case T_OBJECT:
           return EETYPENOTSUPP;
 
-        default:
-          save_svalue_depth = 0;
-          len = svalue_save_size(message);
-          if (save_svalue_depth > MAX_SAVE_SVALUE_DEPTH) {
-            return EEBADDATA;
-          }
+        default: {
+          std::string encoded;
+          save_svalue_to_string(message, encoded, 0);
+          len = static_cast<int>(encoded.size());
           buf = reinterpret_cast<char *>(DMALLOC(len + 5, TAG_TEMPORARY, "socket_write: default"));
           if (buf == nullptr) {
             fatal("Out of memory");
           }
           *reinterpret_cast<uint32_t *>(buf) = htonl(static_cast<uint32_t>(len));
+          memcpy(buf + 4, encoded.c_str(), len + 1);
           len += 4;
-          buf[4] = '\0';
-          p = buf + 4;
-          save_svalue(message, &p);
           break;
+        }
       }
       break;
 

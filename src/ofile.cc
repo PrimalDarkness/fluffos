@@ -322,17 +322,21 @@ OFile::OFile(const nlohmann::json& j) {
 }
 
 std::string OFile::to_ofile() {
-    std::stringstream ss;
-    ss << program_name << "\n";
+    std::string out;
+    out.reserve(1024);
+    out += program_name;
+    out += '\n';
+    std::string val;
+    val.reserve(256);
     for (auto& v : variables) {
-      ss << v.first << " ";
-      auto size = svalue_save_size(&v.second);
-      std::string buf(size - 1, '\0');
-      auto *p = buf.data();
-      save_svalue(&v.second, &p);
-      ss << buf << "\n";
+      val.clear();
+      save_svalue_to_string(&v.second, val, 0);
+      out += v.first;
+      out += ' ';
+      out += val;
+      out += '\n';
     }
-    return ss.str();
+    return out;
 }
 OFile::~OFile() {
   for (auto& v : variables) {

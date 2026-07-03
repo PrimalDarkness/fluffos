@@ -2,6 +2,7 @@
 #define OBJECT_H
 
 #include <cstdint>  // for uint32_t
+#include <string>
 
 #ifdef PACKAGE_MUDLIB_STATS
 #include "packages/mudlib_stats/mudlib_stats.h"
@@ -148,6 +149,7 @@ extern int num_hidden;
 void bufcat(char **, char *);
 int svalue_save_size(svalue_t *);
 void save_svalue(svalue_t *, char **);
+void save_svalue_to_string(svalue_t *, std::string &, int depth = 0);
 int restore_svalue(char *, svalue_t *);
 int save_object(object_t *, const char *, int);
 int save_object_str(object_t *, int, char *, int);
