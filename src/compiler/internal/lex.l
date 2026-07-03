@@ -142,6 +142,18 @@ static bool template_is_continuation = false;
         yylval.string = scratch_copy(str_accum.c_str());        \
         lpc_str_tok_ = L_STRING;                                \
       }                                                         \
+      /* If this overflow hit while accumulating a template-literal   \
+       * MIDDLE/TAIL fragment (template_is_continuation), that level  \
+       * of ${...} interpolation is being abandoned here instead of   \
+       * closing normally, so undo its template_nesting increment --  \
+       * otherwise it leaks for the rest of this (already-failing)    \
+       * compile, corrupting brace-depth tracking for any '{'/'}'     \
+       * the recovery scan encounters afterward. A HEAD fragment      \
+       * (!template_is_continuation) never incremented it yet, so     \
+       * there's nothing to undo in that case. */                     \
+      if (YY_START == SC_TEMPLATE_BODY && template_is_continuation) { \
+        template_nesting--;                                      \
+      }                                                          \
       BEGIN(INITIAL);                                           \
       return lpc_str_tok_;                                      \
     }                                                            \
@@ -512,6 +524,14 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
           if (!template_is_continuation) {
             template_nesting++;
             if (template_nesting >= MAX_TEMPLATE_NESTING) {
+              // Undo the increment before bailing: lexerror() doesn't
+              // longjmp, so scanning continues after this (doomed) compile
+              // fails, and template_nesting must stay a valid index into
+              // template_brace_depth[MAX_TEMPLATE_NESTING] for whatever
+              // '{'/'}' the rest of the file's source happens to contain
+              // (confirmed via UBSan: leaving it at MAX_TEMPLATE_NESTING
+              // here was a real out-of-bounds write on the next '{'/'}').
+              template_nesting--;
               lexerror("Template literal nesting too deep");
               return YYerror;
             }

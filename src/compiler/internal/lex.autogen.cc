@@ -3033,6 +3033,18 @@ static bool template_is_continuation = false;
         yylval.string = scratch_copy(str_accum.c_str());        \
         lpc_str_tok_ = L_STRING;                                \
       }                                                         \
+      /* If this overflow hit while accumulating a template-literal   \
+       * MIDDLE/TAIL fragment (template_is_continuation), that level  \
+       * of ${...} interpolation is being abandoned here instead of   \
+       * closing normally, so undo its template_nesting increment --  \
+       * otherwise it leaks for the rest of this (already-failing)    \
+       * compile, corrupting brace-depth tracking for any '{'/'}'     \
+       * the recovery scan encounters afterward. A HEAD fragment      \
+       * (!template_is_continuation) never incremented it yet, so     \
+       * there's nothing to undo in that case. */                     \
+      if (YY_START == SC_TEMPLATE_BODY && template_is_continuation) { \
+        template_nesting--;                                      \
+      }                                                          \
       BEGIN(INITIAL);                                           \
       return lpc_str_tok_;                                      \
     }                                                            \
@@ -3093,7 +3105,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
 #define YY_PENDING_LOOKAHEAD() \
     ((yy_n_chars) - (int)((yy_c_buf_p) - YY_CURRENT_BUFFER_LVALUE->yy_ch_buf))
 
-#line 3097 "/home/sunyc/src/fluffos/build/src/lex.autogen.cc"
+#line 3109 "/home/sunyc/src/fluffos/build/src/lex.autogen.cc"
 #define YY_NO_INPUT 1
 /* SC_FUNC_OPEN: after "(:" (function-pointer open), skip whitespace and
  * decide whether this is a named function reference "(: name" or an
@@ -3135,7 +3147,7 @@ extern "C" int lpc_lex_yy_input(char *buf, int max_size);
  * so that part stays a hand-written helper (parseHeredoc(), still in
  * lexer_utils.cc). See the heredoc rules below. */
 
-#line 3139 "/home/sunyc/src/fluffos/build/src/lex.autogen.cc"
+#line 3151 "/home/sunyc/src/fluffos/build/src/lex.autogen.cc"
 
 #define INITIAL 0
 #define SC_FUNC_OPEN 1
@@ -3364,10 +3376,10 @@ YY_DECL
 		}
 
 	{
-#line 263 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 275 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 
 
-#line 3371 "/home/sunyc/src/fluffos/build/src/lex.autogen.cc"
+#line 3383 "/home/sunyc/src/fluffos/build/src/lex.autogen.cc"
 
 	while ( /*CONSTCOND*/1 )		/* loops until end-of-file is reached */
 		{
@@ -3421,23 +3433,23 @@ do_action:	/* This label is used only to access EOF actions. */
 
 case 1:
 YY_RULE_SETUP
-#line 265 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 277 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { /* ignore */ }
 	YY_BREAK
 case 2:
 /* rule 2 can match eol */
 YY_RULE_SETUP
-#line 266 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 278 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { lpc_lex_newline(); }
 	YY_BREAK
 case 3:
 YY_RULE_SETUP
-#line 268 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 280 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { BEGIN(SC_BLOCK_COMMENT); }
 	YY_BREAK
 case 4:
 YY_RULE_SETUP
-#line 269 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 281 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { /* line comment; trailing newline handled by the \n rule */ }
 	YY_BREAK
 /* Block comment body: matched natively, no outp access. A lone slash
@@ -3448,37 +3460,37 @@ YY_RULE_SETUP
      * together with the preceding character by the catch-all run. */
 case 5:
 YY_RULE_SETUP
-#line 277 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 289 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yywarn("/* found in comment."); }
 	YY_BREAK
 case 6:
 YY_RULE_SETUP
-#line 278 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 290 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { BEGIN(INITIAL); }
 	YY_BREAK
 case 7:
 YY_RULE_SETUP
-#line 279 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 291 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { /* run of '*' not (yet) followed by the closing '/' */ }
 	YY_BREAK
 case 8:
 /* rule 8 can match eol */
 YY_RULE_SETUP
-#line 280 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 292 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { current_line++; }
 	YY_BREAK
 case 9:
 YY_RULE_SETUP
-#line 281 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 293 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { /* ordinary comment text */ }
 	YY_BREAK
 case 10:
 YY_RULE_SETUP
-#line 282 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 294 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { /* lone '/', not the start of a nested "/*" */ }
 	YY_BREAK
 case YY_STATE_EOF(SC_BLOCK_COMMENT):
-#line 283 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 295 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
               lexerror("End of file in a comment");
               BEGIN(INITIAL);
@@ -3486,7 +3498,7 @@ case YY_STATE_EOF(SC_BLOCK_COMMENT):
 	YY_BREAK
 case 11:
 YY_RULE_SETUP
-#line 288 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 300 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
               auto s = lpc_strip_underscores(yytext + 2, yyleng - 2);
               yylval.number = strtoll(s.c_str(), nullptr, 16);
@@ -3495,7 +3507,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 12:
 YY_RULE_SETUP
-#line 293 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 305 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
               auto s = lpc_strip_underscores(yytext + 2, yyleng - 2);
               yylval.number = strtoll(s.c_str(), nullptr, 2);
@@ -3504,7 +3516,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 13:
 YY_RULE_SETUP
-#line 298 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 310 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
               auto s = lpc_strip_underscores(yytext, yyleng);
               yylval.real = strtod(s.c_str(), nullptr);
@@ -3524,7 +3536,7 @@ YY_LINENO_REWIND_TO(yy_cp - 1);
 (yy_c_buf_p) = yy_cp -= 1;
 YY_DO_BEFORE_ACTION; /* set up yytext again */
 YY_RULE_SETUP
-#line 309 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 321 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
               auto s = lpc_strip_underscores(yytext, yyleng);
               yylval.real = strtod(s.c_str(), nullptr);
@@ -3533,7 +3545,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 15:
 YY_RULE_SETUP
-#line 314 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 326 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
               auto s = lpc_strip_underscores(yytext, yyleng);
               yylval.number = strtoll(s.c_str(), nullptr, 10);
@@ -3542,7 +3554,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 16:
 YY_RULE_SETUP
-#line 320 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 332 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return lpc_lex_resolve_identifier(); }
 	YY_BREAK
 /* String literals: fully native via SC_STRING_BODY, no outp access.
@@ -3557,12 +3569,12 @@ YY_RULE_SETUP
      * first 255 bytes of a string). */
 case 17:
 YY_RULE_SETUP
-#line 332 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 344 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum.clear(); BEGIN(SC_STRING_BODY); }
 	YY_BREAK
 case 18:
 YY_RULE_SETUP
-#line 334 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 346 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           str_accum.append(yytext, yyleng);
           STR_CHECK_OVERFLOW();
@@ -3571,7 +3583,7 @@ YY_RULE_SETUP
 case 19:
 /* rule 19 can match eol */
 YY_RULE_SETUP
-#line 338 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 350 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           current_line++;
           total_lines++;
@@ -3581,7 +3593,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 20:
 YY_RULE_SETUP
-#line 344 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 356 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           BEGIN(INITIAL);
           if (!u8_validate(str_accum.c_str())) {
@@ -3593,7 +3605,7 @@ YY_RULE_SETUP
         }
 	YY_BREAK
 case YY_STATE_EOF(SC_STRING_BODY):
-#line 353 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 365 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           lexerror("End of file in string");
           BEGIN(INITIAL);
@@ -3603,52 +3615,52 @@ case YY_STATE_EOF(SC_STRING_BODY):
 case 21:
 /* rule 21 can match eol */
 YY_RULE_SETUP
-#line 359 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 371 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { current_line++; total_lines++; }
 	YY_BREAK
 case 22:
 YY_RULE_SETUP
-#line 360 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 372 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\n'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 23:
 YY_RULE_SETUP
-#line 361 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 373 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\t'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 24:
 YY_RULE_SETUP
-#line 362 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 374 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\r'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 25:
 YY_RULE_SETUP
-#line 363 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 375 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\b'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 26:
 YY_RULE_SETUP
-#line 364 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 376 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\x07'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 27:
 YY_RULE_SETUP
-#line 365 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 377 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\x1b'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 28:
 YY_RULE_SETUP
-#line 366 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 378 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '"'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 29:
 YY_RULE_SETUP
-#line 367 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 379 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\\'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 30:
 YY_RULE_SETUP
-#line 368 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 380 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           long long tmp = strtoll(yytext + 1, nullptr, 8);
           if (tmp > 255) {
@@ -3668,12 +3680,12 @@ YY_RULE_SETUP
      * instead of replicating that. */
 case 31:
 YY_RULE_SETUP
-#line 384 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 396 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { lexerror("Illegal octal escape in string."); }
 	YY_BREAK
 case 32:
 YY_RULE_SETUP
-#line 385 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 397 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           long long tmp = strtoll(yytext + 2, nullptr, 16);
           if (tmp > 255) {
@@ -3686,7 +3698,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 33:
 YY_RULE_SETUP
-#line 394 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 406 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           str_accum += 'x';
           yywarn("\\x must be followed by a valid hex value; interpreting as 'x' instead.");
@@ -3701,7 +3713,7 @@ YY_RULE_SETUP
      * whenever both could apply. */
 case 34:
 YY_RULE_SETUP
-#line 405 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 417 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           UChar pair[2];
           char lead_buf[5] = {yytext[2], yytext[3], yytext[4], yytext[5], 0};
@@ -3729,7 +3741,7 @@ YY_RULE_SETUP
      * purpose, and both still report a clear error and recover. */
 case 35:
 YY_RULE_SETUP
-#line 429 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 441 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           UChar code = static_cast<UChar>(strtol(yytext + 2, nullptr, 16));
           if (U16_IS_SINGLE(code)) {
@@ -3752,12 +3764,12 @@ YY_RULE_SETUP
 	YY_BREAK
 case 36:
 YY_RULE_SETUP
-#line 448 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 460 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { lexerror("Illegal unicode sequence."); }
 	YY_BREAK
 case 37:
 YY_RULE_SETUP
-#line 449 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 461 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           UChar res[2];
           auto size = u_unescape(yytext, res, 2);
@@ -3779,12 +3791,12 @@ YY_RULE_SETUP
 	YY_BREAK
 case 38:
 YY_RULE_SETUP
-#line 467 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 479 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { lexerror("Illegal unicode sequence."); }
 	YY_BREAK
 case 39:
 YY_RULE_SETUP
-#line 468 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 480 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           str_accum += yytext[1];
           yywarn("Unknown \\ escape.");
@@ -3801,12 +3813,12 @@ YY_RULE_SETUP
      * depth tracking on the plain '{'/'}' rules further below). */
 case 40:
 YY_RULE_SETUP
-#line 482 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 494 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum.clear(); template_is_continuation = false; BEGIN(SC_TEMPLATE_BODY); }
 	YY_BREAK
 case 41:
 YY_RULE_SETUP
-#line 484 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 496 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           str_accum.append(yytext, yyleng);
           STR_CHECK_OVERFLOW();
@@ -3815,12 +3827,12 @@ YY_RULE_SETUP
 case 42:
 /* rule 42 can match eol */
 YY_RULE_SETUP
-#line 488 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 500 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { current_line++; total_lines++; /* newlines are removed, not preserved */ }
 	YY_BREAK
 case 43:
 YY_RULE_SETUP
-#line 489 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 501 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '$'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 /* Template fragment tokens (L_TEMPLATE_HEAD/MIDDLE/TAIL) use
@@ -3835,7 +3847,7 @@ YY_RULE_SETUP
      * head fragment came back containing the *tail* fragment's text). */
 case 44:
 YY_RULE_SETUP
-#line 500 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 512 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           BEGIN(INITIAL);
           if (!u8_validate(str_accum.c_str())) {
@@ -3851,6 +3863,14 @@ YY_RULE_SETUP
           if (!template_is_continuation) {
             template_nesting++;
             if (template_nesting >= MAX_TEMPLATE_NESTING) {
+              // Undo the increment before bailing: lexerror() doesn't
+              // longjmp, so scanning continues after this (doomed) compile
+              // fails, and template_nesting must stay a valid index into
+              // template_brace_depth[MAX_TEMPLATE_NESTING] for whatever
+              // '{'/'}' the rest of the file's source happens to contain
+              // (confirmed via UBSan: leaving it at MAX_TEMPLATE_NESTING
+              // here was a real out-of-bounds write on the next '{'/'}').
+              template_nesting--;
               lexerror("Template literal nesting too deep");
               return YYerror;
             }
@@ -3861,7 +3881,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 45:
 YY_RULE_SETUP
-#line 522 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 542 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           BEGIN(INITIAL);
           if (!u8_validate(str_accum.c_str())) {
@@ -3881,7 +3901,7 @@ YY_RULE_SETUP
         }
 	YY_BREAK
 case YY_STATE_EOF(SC_TEMPLATE_BODY):
-#line 539 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 559 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           lexerror("End of file in template literal");
           BEGIN(INITIAL);
@@ -3891,57 +3911,57 @@ case YY_STATE_EOF(SC_TEMPLATE_BODY):
 case 46:
 /* rule 46 can match eol */
 YY_RULE_SETUP
-#line 545 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 565 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { current_line++; total_lines++; }
 	YY_BREAK
 case 47:
 YY_RULE_SETUP
-#line 546 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 566 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\n'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 48:
 YY_RULE_SETUP
-#line 547 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 567 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\t'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 49:
 YY_RULE_SETUP
-#line 548 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 568 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\r'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 50:
 YY_RULE_SETUP
-#line 549 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 569 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\b'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 51:
 YY_RULE_SETUP
-#line 550 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 570 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\x07'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 52:
 YY_RULE_SETUP
-#line 551 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 571 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\x1b'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 53:
 YY_RULE_SETUP
-#line 552 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 572 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '`'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 54:
 YY_RULE_SETUP
-#line 553 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 573 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '$'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 55:
 YY_RULE_SETUP
-#line 554 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 574 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { str_accum += '\\'; STR_CHECK_OVERFLOW(); }
 	YY_BREAK
 case 56:
 YY_RULE_SETUP
-#line 555 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 575 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           long long tmp = strtoll(yytext + 1, nullptr, 8);
           if (tmp > 255) {
@@ -3954,12 +3974,12 @@ YY_RULE_SETUP
 	YY_BREAK
 case 57:
 YY_RULE_SETUP
-#line 564 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 584 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { lexerror("Illegal octal escape in template literal."); }
 	YY_BREAK
 case 58:
 YY_RULE_SETUP
-#line 565 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 585 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           long long tmp = strtoll(yytext + 2, nullptr, 16);
           if (tmp > 255) {
@@ -3972,7 +3992,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 59:
 YY_RULE_SETUP
-#line 574 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 594 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           str_accum += 'x';
           yywarn("\\x must be followed by a valid hex value; interpreting as 'x' instead.");
@@ -3981,7 +4001,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 60:
 YY_RULE_SETUP
-#line 579 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 599 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           str_accum += yytext[1];
           yywarn("Unknown \\ escape.");
@@ -3996,57 +4016,57 @@ YY_RULE_SETUP
      * accumulation for Flex to sidestep. */
 case 61:
 YY_RULE_SETUP
-#line 591 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 611 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { BEGIN(SC_CHAR_BODY); }
 	YY_BREAK
 case 62:
 YY_RULE_SETUP
-#line 592 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 612 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = '\n'; BEGIN(SC_CHAR_CLOSE); }
 	YY_BREAK
 case 63:
 YY_RULE_SETUP
-#line 593 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 613 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = '\t'; BEGIN(SC_CHAR_CLOSE); }
 	YY_BREAK
 case 64:
 YY_RULE_SETUP
-#line 594 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 614 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = '\r'; BEGIN(SC_CHAR_CLOSE); }
 	YY_BREAK
 case 65:
 YY_RULE_SETUP
-#line 595 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 615 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = '\b'; BEGIN(SC_CHAR_CLOSE); }
 	YY_BREAK
 case 66:
 YY_RULE_SETUP
-#line 596 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 616 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = '\x07'; BEGIN(SC_CHAR_CLOSE); }
 	YY_BREAK
 case 67:
 YY_RULE_SETUP
-#line 597 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 617 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = '\x1b'; BEGIN(SC_CHAR_CLOSE); }
 	YY_BREAK
 case 68:
 YY_RULE_SETUP
-#line 598 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 618 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = '\''; BEGIN(SC_CHAR_CLOSE); }
 	YY_BREAK
 case 69:
 YY_RULE_SETUP
-#line 599 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 619 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = '"'; BEGIN(SC_CHAR_CLOSE); }
 	YY_BREAK
 case 70:
 YY_RULE_SETUP
-#line 600 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 620 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = '\\'; BEGIN(SC_CHAR_CLOSE); }
 	YY_BREAK
 case 71:
 YY_RULE_SETUP
-#line 601 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 621 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           yylval.number = strtoll(yytext + 1, nullptr, 8);
           if (yylval.number > 255) {
@@ -4058,7 +4078,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 72:
 YY_RULE_SETUP
-#line 609 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 629 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // Deviation from the original hand-written scanner (documented in
           // plans/flex-lexer-migration.md): '\8'/'\9' aren't valid octal, so
@@ -4073,7 +4093,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 73:
 YY_RULE_SETUP
-#line 620 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 640 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           yylval.number = strtoll(yytext + 2, nullptr, 16);
           if (yylval.number > 255) {
@@ -4085,7 +4105,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 74:
 YY_RULE_SETUP
-#line 628 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 648 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           yylval.number = 'x';
           yywarn("\\x must be followed by a valid hex value; interpreting as 'x' instead.");
@@ -4095,7 +4115,7 @@ YY_RULE_SETUP
 case 75:
 /* rule 75 can match eol */
 YY_RULE_SETUP
-#line 633 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 653 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // No refill_buffer() call needed here (unlike the legacy
           // raw-outp helpers): YY_INPUT already refills the ring buffer for
@@ -4108,7 +4128,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 76:
 YY_RULE_SETUP
-#line 642 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 662 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           yywarn("Unknown \\ escape.");
           yylval.number = static_cast<unsigned char>(yytext[1]);
@@ -4124,14 +4144,14 @@ YY_RULE_SETUP
 case 77:
 /* rule 77 can match eol */
 YY_RULE_SETUP
-#line 653 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 673 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           yylval.number = static_cast<unsigned char>(yytext[0]);
           BEGIN(SC_CHAR_CLOSE);
         }
 	YY_BREAK
 case YY_STATE_EOF(SC_CHAR_BODY):
-#line 657 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 677 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           lexerror("Illegal character constant");
           yylval.number = 0;
@@ -4141,11 +4161,11 @@ case YY_STATE_EOF(SC_CHAR_BODY):
 	YY_BREAK
 case 78:
 YY_RULE_SETUP
-#line 663 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 683 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { BEGIN(INITIAL); return L_NUMBER; }
 	YY_BREAK
 case YY_STATE_EOF(SC_CHAR_CLOSE):
-#line 664 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 684 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // The original's closing-quote check (`if (*outp++ != '\'')`)
           // resets yylval.number to 0 unconditionally on ANY failure to
@@ -4167,7 +4187,7 @@ case YY_STATE_EOF(SC_CHAR_CLOSE):
 case 79:
 /* rule 79 can match eol */
 YY_RULE_SETUP
-#line 681 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 701 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           yyless(0);
           lexerror("Illegal character constant");
@@ -4183,7 +4203,7 @@ YY_RULE_SETUP
      * Flex's own DFA can't do directly. */
 case 80:
 YY_RULE_SETUP
-#line 694 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 714 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           if (!current_function_context) {
             lexerror("$var illegal outside of function pointer.");
@@ -4210,7 +4230,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 81:
 YY_RULE_SETUP
-#line 717 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 737 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           if (!current_function_context) {
             lexerror("$var illegal outside of function pointer.");
@@ -4230,7 +4250,7 @@ YY_RULE_SETUP
 case 82:
 /* rule 82 can match eol */
 YY_RULE_SETUP
-#line 733 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 753 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           for (int i = 1; i < yyleng - 1; i++) {
             if (yytext[i] == '\n') current_line++;
@@ -4241,7 +4261,7 @@ YY_RULE_SETUP
 case 83:
 /* rule 83 can match eol */
 YY_RULE_SETUP
-#line 739 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 759 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           for (int i = 1; i < yyleng - 1; i++) {
             if (yytext[i] == '\n') current_line++;
@@ -4252,7 +4272,7 @@ YY_RULE_SETUP
 case 84:
 /* rule 84 can match eol */
 YY_RULE_SETUP
-#line 745 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 765 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // '(' followed by the "::" scope operator, not a function-pointer
           // open. Put everything but '(' back -- whitespace included -- and
@@ -4265,7 +4285,7 @@ YY_RULE_SETUP
 case 85:
 /* rule 85 can match eol */
 YY_RULE_SETUP
-#line 753 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 773 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           for (int i = 1; i < yyleng - 1; i++) {
             if (yytext[i] == '\n') current_line++;
@@ -4275,7 +4295,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 86:
 YY_RULE_SETUP
-#line 759 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 779 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '('; }
 	YY_BREAK
 /* Tail of "(:" -- skip further whitespace, then either a named
@@ -4284,7 +4304,7 @@ YY_RULE_SETUP
 case 87:
 /* rule 87 can match eol */
 YY_RULE_SETUP
-#line 764 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 784 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           for (int i = 0; i < yyleng; i++) {
             if (yytext[i] == '\n') current_line++;
@@ -4293,7 +4313,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 88:
 YY_RULE_SETUP
-#line 769 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 789 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // Same shape as the '"'/"'"/"(" rules above: with function_flag
           // set, lpc_lex_resolve_identifier() reads one more byte straight
@@ -4311,7 +4331,7 @@ YY_RULE_SETUP
         }
 	YY_BREAK
 case YY_STATE_EOF(SC_FUNC_OPEN):
-#line 784 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 804 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           BEGIN(INITIAL);
           push_function_context();
@@ -4320,7 +4340,7 @@ case YY_STATE_EOF(SC_FUNC_OPEN):
 	YY_BREAK
 case 89:
 YY_RULE_SETUP
-#line 789 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 809 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           yyless(0);
           BEGIN(INITIAL);
@@ -4355,12 +4375,12 @@ YY_RULE_SETUP
      * same "grammar self-consistency" reasoning as SC_BLOCK_COMMENT). */
 case 90:
 YY_RULE_SETUP
-#line 821 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 841 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { BEGIN(SC_DIRECTIVE_KEYWORD); }
 	YY_BREAK
 case 91:
 YY_RULE_SETUP
-#line 823 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 843 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           if (strcmp(yytext, "pragma") == 0) {
             BEGIN(SC_DIRECTIVE_PRAGMA);
@@ -4384,7 +4404,7 @@ YY_RULE_SETUP
 case 92:
 /* rule 92 can match eol */
 YY_RULE_SETUP
-#line 842 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 862 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // Empty keyword (e.g. a bare "#" or "#   " with nothing else on
           // the line): push the newline back so the top-level "\n" rule
@@ -4395,12 +4415,12 @@ YY_RULE_SETUP
         }
 	YY_BREAK
 case YY_STATE_EOF(SC_DIRECTIVE_KEYWORD):
-#line 850 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 870 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { BEGIN(INITIAL); }
 	YY_BREAK
 case 93:
 YY_RULE_SETUP
-#line 852 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 872 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // Skip leading whitespace robustly (a minor, documented
           // improvement over the original, which only skipped a single
@@ -4412,7 +4432,7 @@ YY_RULE_SETUP
         }
 	YY_BREAK
 case YY_STATE_EOF(SC_DIRECTIVE_PRAGMA):
-#line 861 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 881 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           handle_pragma(const_cast<char *>(""));
           BEGIN(INITIAL);
@@ -4420,23 +4440,23 @@ case YY_STATE_EOF(SC_DIRECTIVE_PRAGMA):
 	YY_BREAK
 case 94:
 YY_RULE_SETUP
-#line 866 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 886 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           lpc_lex_handle_line_directive(yytext);
           BEGIN(INITIAL);
         }
 	YY_BREAK
 case YY_STATE_EOF(SC_DIRECTIVE_LINE):
-#line 870 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 890 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { BEGIN(INITIAL); }
 	YY_BREAK
 case 95:
 YY_RULE_SETUP
-#line 872 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 892 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { BEGIN(INITIAL); }
 	YY_BREAK
 case YY_STATE_EOF(SC_DIRECTIVE_SKIP):
-#line 873 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 893 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { BEGIN(INITIAL); }
 	YY_BREAK
 /* Heredoc "@"/"@@" prefix and terminator identifier: fully native, no
@@ -4447,7 +4467,7 @@ case YY_STATE_EOF(SC_DIRECTIVE_SKIP):
      * still detected even though that rule then never fires. */
 case 96:
 YY_RULE_SETUP
-#line 881 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 901 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           heredoc_terminator.clear();
           heredoc_is_array = (yyleng == 2);
@@ -4456,13 +4476,13 @@ YY_RULE_SETUP
 	YY_BREAK
 case 97:
 YY_RULE_SETUP
-#line 886 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 906 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { heredoc_terminator.assign(yytext, yyleng); }
 	YY_BREAK
 case 98:
 /* rule 98 can match eol */
 YY_RULE_SETUP
-#line 887 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 907 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           current_line++;
           BEGIN(INITIAL);
@@ -4488,11 +4508,11 @@ YY_RULE_SETUP
      * original does. */
 case 99:
 YY_RULE_SETUP
-#line 909 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 929 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { /* consumed; next scan decides via <<EOF>> or "." below */ }
 	YY_BREAK
 case YY_STATE_EOF(SC_HEREDOC_TERM):
-#line 910 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 930 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // Matches the original: EOF anywhere before the trailing
           // newline is "Illegal terminator", even if a well-formed
@@ -4504,7 +4524,7 @@ case YY_STATE_EOF(SC_HEREDOC_TERM):
 	YY_BREAK
 case 100:
 YY_RULE_SETUP
-#line 918 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 938 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // Non-whitespace, non-newline byte right after the terminator
           // name (or immediately after "@"/"@@"): the original leaves it
@@ -4522,177 +4542,177 @@ YY_RULE_SETUP
 	YY_BREAK
 case 101:
 YY_RULE_SETUP
-#line 933 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 953 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_INC; }
 	YY_BREAK
 case 102:
 YY_RULE_SETUP
-#line 934 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 954 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_ADD_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 103:
 YY_RULE_SETUP
-#line 935 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 955 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '+'; }
 	YY_BREAK
 case 104:
 YY_RULE_SETUP
-#line 936 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 956 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_ARROW; }
 	YY_BREAK
 case 105:
 YY_RULE_SETUP
-#line 937 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 957 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_DEC; }
 	YY_BREAK
 case 106:
 YY_RULE_SETUP
-#line 938 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 958 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_SUB_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 107:
 YY_RULE_SETUP
-#line 939 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 959 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '-'; }
 	YY_BREAK
 case 108:
 YY_RULE_SETUP
-#line 941 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 961 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_LAND_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 109:
 YY_RULE_SETUP
-#line 942 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 962 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_LAND; }
 	YY_BREAK
 case 110:
 YY_RULE_SETUP
-#line 943 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 963 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_AND_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 111:
 YY_RULE_SETUP
-#line 944 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 964 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '&'; }
 	YY_BREAK
 case 112:
 YY_RULE_SETUP
-#line 946 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 966 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_LOR_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 113:
 YY_RULE_SETUP
-#line 947 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 967 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_LOR; }
 	YY_BREAK
 case 114:
 YY_RULE_SETUP
-#line 948 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 968 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_OR_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 115:
 YY_RULE_SETUP
-#line 949 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 969 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '|'; }
 	YY_BREAK
 case 116:
 YY_RULE_SETUP
-#line 951 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 971 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_XOR_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 117:
 YY_RULE_SETUP
-#line 952 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 972 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '^'; }
 	YY_BREAK
 case 118:
 YY_RULE_SETUP
-#line 954 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 974 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_LSH_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 119:
 YY_RULE_SETUP
-#line 955 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 975 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_LSH; }
 	YY_BREAK
 case 120:
 YY_RULE_SETUP
-#line 956 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 976 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_LE; return L_ORDER; }
 	YY_BREAK
 case 121:
 YY_RULE_SETUP
-#line 957 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 977 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '<'; }
 	YY_BREAK
 case 122:
 YY_RULE_SETUP
-#line 959 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 979 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_RSH_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 123:
 YY_RULE_SETUP
-#line 960 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 980 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_RSH; }
 	YY_BREAK
 case 124:
 YY_RULE_SETUP
-#line 961 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 981 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_GE; return L_ORDER; }
 	YY_BREAK
 case 125:
 YY_RULE_SETUP
-#line 962 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 982 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_GT; return L_ORDER; }
 	YY_BREAK
 case 126:
 YY_RULE_SETUP
-#line 964 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 984 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_MULT_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 127:
 YY_RULE_SETUP
-#line 965 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 985 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '*'; }
 	YY_BREAK
 case 128:
 YY_RULE_SETUP
-#line 967 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 987 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_MOD_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 129:
 YY_RULE_SETUP
-#line 968 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 988 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '%'; }
 	YY_BREAK
 case 130:
 YY_RULE_SETUP
-#line 970 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 990 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_DIV_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 131:
 YY_RULE_SETUP
-#line 971 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 991 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '/'; }
 	YY_BREAK
 case 132:
 YY_RULE_SETUP
-#line 973 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 993 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_EQ; }
 	YY_BREAK
 case 133:
 YY_RULE_SETUP
-#line 974 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 994 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_ASSIGN; return L_ASSIGN; }
 	YY_BREAK
 case 134:
 YY_RULE_SETUP
-#line 976 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 996 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { yylval.number = F_NULLISH_EQ; return L_ASSIGN; }
 	YY_BREAK
 case 135:
 YY_RULE_SETUP
-#line 977 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 997 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_QUESTION_QUESTION; }
 	YY_BREAK
 /* Optional chaining "?." (mapping member/bracket access, e.g. m?.key,
@@ -4704,42 +4724,42 @@ case 136:
 (yy_c_buf_p) = yy_cp = yy_bp + 2;
 YY_DO_BEFORE_ACTION; /* set up yytext again */
 YY_RULE_SETUP
-#line 982 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1002 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_OPTIONAL_DOT; }
 	YY_BREAK
 case 137:
 YY_RULE_SETUP
-#line 983 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1003 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '?'; }
 	YY_BREAK
 case 138:
 YY_RULE_SETUP
-#line 985 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1005 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_NE; }
 	YY_BREAK
 case 139:
 YY_RULE_SETUP
-#line 986 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1006 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_NOT; }
 	YY_BREAK
 case 140:
 YY_RULE_SETUP
-#line 988 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1008 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_COLON_COLON; }
 	YY_BREAK
 case 141:
 YY_RULE_SETUP
-#line 989 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1009 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return ':'; }
 	YY_BREAK
 case 142:
 YY_RULE_SETUP
-#line 991 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1011 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_DOT_DOT_DOT; }
 	YY_BREAK
 case 143:
 YY_RULE_SETUP
-#line 992 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1012 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_RANGE; }
 	YY_BREAK
 /* Optional chaining bracket form "m.?[idx]" -- the only grammar
@@ -4748,17 +4768,17 @@ YY_RULE_SETUP
      * a literal '?' right after '.' was already a syntax error otherwise. */
 case 144:
 YY_RULE_SETUP
-#line 997 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1017 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_DOT_OPTIONAL; }
 	YY_BREAK
 case 145:
 YY_RULE_SETUP
-#line 998 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1018 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return L_DOT; }
 	YY_BREAK
 case 146:
 YY_RULE_SETUP
-#line 1000 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1020 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return ')'; }
 	YY_BREAK
 /* '{'/'}' inside a template literal's ${...} interpolation need brace-
@@ -4767,7 +4787,7 @@ YY_RULE_SETUP
      * expression itself. See SC_TEMPLATE_BODY above. */
 case 147:
 YY_RULE_SETUP
-#line 1005 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1025 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           if (template_nesting > 0) {
             template_brace_depth[template_nesting]++;
@@ -4777,7 +4797,7 @@ YY_RULE_SETUP
 	YY_BREAK
 case 148:
 YY_RULE_SETUP
-#line 1011 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1031 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           if (template_nesting > 0 && template_brace_depth[template_nesting] == 0) {
             str_accum.clear();
@@ -4793,31 +4813,31 @@ YY_RULE_SETUP
 	YY_BREAK
 case 149:
 YY_RULE_SETUP
-#line 1023 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1043 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '['; }
 	YY_BREAK
 case 150:
 YY_RULE_SETUP
-#line 1024 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1044 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return ']'; }
 	YY_BREAK
 case 151:
 YY_RULE_SETUP
-#line 1025 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1045 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return ';'; }
 	YY_BREAK
 case 152:
 YY_RULE_SETUP
-#line 1026 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1046 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return ','; }
 	YY_BREAK
 case 153:
 YY_RULE_SETUP
-#line 1027 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1047 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 { return '~'; }
 	YY_BREAK
 case YY_STATE_EOF(INITIAL):
-#line 1029 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1049 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // No text was matched (yyleng == 0) and Flex's own buffer
           // bookkeeping doesn't carry its usual "pending lookahead"
@@ -4831,7 +4851,7 @@ case YY_STATE_EOF(INITIAL):
 	YY_BREAK
 case 154:
 YY_RULE_SETUP
-#line 1040 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1060 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 {
           // Nothing above matched: genuinely invalid input. No outp
           // rewind/flush needed -- lpc_lex_badlex() only inspects the
@@ -4841,10 +4861,10 @@ YY_RULE_SETUP
 	YY_BREAK
 case 155:
 YY_RULE_SETUP
-#line 1047 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1067 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 YY_FATAL_ERROR( "flex scanner jammed" );
 	YY_BREAK
-#line 4848 "/home/sunyc/src/fluffos/build/src/lex.autogen.cc"
+#line 4868 "/home/sunyc/src/fluffos/build/src/lex.autogen.cc"
 
 	case YY_END_OF_BUFFER:
 		{
@@ -5809,6 +5829,6 @@ void yyfree (void * ptr )
 
 #define YYTABLES_NAME "yytables"
 
-#line 1047 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
+#line 1067 "/home/sunyc/src/fluffos/src/compiler/internal/lex.l"
 
 

@@ -208,6 +208,12 @@ parse_node_t *rule_lvalue(parse_node_t *expr) {
     case NODE_BINARY_OP:
       if (res->v.number >= F_LOCAL && res->v.number <= F_MEMBER)
         res->v.number++;
+      else if (res->v.number == F_MAP_MEMBER)
+        // Not in the contiguous [F_LOCAL, F_MEMBER] "+1 for lvalue" run --
+        // map_member/map_member_lvalue were added later in ops.spec, right
+        // after member/member_lvalue but numerically past F_MEMBER. Handled
+        // the same way (opcode+1 = lvalue variant), just checked separately.
+        res->v.number++;
       else if (res->v.number >= F_INDEX && res->v.number <= F_RE_RANGE) {
         parse_node_t *node = res;
         int flag = 0;
@@ -228,7 +234,8 @@ parse_node_t *rule_lvalue(parse_node_t *expr) {
                 continue;
               }
 
-              if (node->v.number >= F_LOCAL && node->v.number <= F_MEMBER) {
+              if ((node->v.number >= F_LOCAL && node->v.number <= F_MEMBER) ||
+                  node->v.number == F_MAP_MEMBER) {
                 node->v.number++;
                 flag |= LV_ILLEGAL;
                 break;
