@@ -105,6 +105,14 @@ inline void ReplaceStringInPlace(std::string &subject, const std::string &search
   }
 }
 
+inline bool is_all_ascii(const char *s, size_t len) {
+  const auto *p = reinterpret_cast<const unsigned char *>(s);
+  for (size_t i = 0; i < len; i++) {
+    if (p[i] >= 0x80) return false;
+  }
+  return true;
+}
+
 // a smarter subclass that remembers current location and attempt to do
 // relative movement to improve speed. but offer no access to underlying break iterator.
 class EGCSmartIterator : public EGCIterator {

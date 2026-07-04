@@ -174,6 +174,7 @@ static block_t *alloc_new_shared_string(const char *string, int h, const char *w
   }
   SIZE(b) = (len > UINT_MAX ? UINT_MAX : len);
   REFS(b) = 1;
+  b->egc_count = 0;
   md_record_ref_journal(PTR_TO_NODET(b), true, b->refs, "alloc_new_shared_string: " + std::string(why));
   NEXT(b) = base_table[h];
   HASH(b) = h;
@@ -354,6 +355,7 @@ char *int_new_string(unsigned int size)
     ADD_NEW_STRING(UINT_MAX, sizeof(malloc_block_t));
   }
   mbt->ref = 1;
+  mbt->egc_count = 0;
   ADD_STRING(mbt->size);
   CHECK_STRING_STATS;
   return reinterpret_cast<char *>(mbt + 1);
@@ -370,6 +372,7 @@ char *extend_string(const char *str, int len) {
   } else {
     mbt->size = UINT_MAX;
   }
+  mbt->egc_count = 0;
   ADD_STRING_SIZE(mbt->size - oldsize);
   CHECK_STRING_STATS;
 
@@ -442,6 +445,7 @@ char *int_string_unlink(const char *str)
     ADD_NEW_STRING(mbt->size, sizeof(malloc_block_t));
   }
   newmbt->ref = 1;
+  newmbt->egc_count = mbt->egc_count; /* inherit cached count — content is identical */
   CHECK_STRING_STATS;
 
   return reinterpret_cast<char *>(newmbt + 1);

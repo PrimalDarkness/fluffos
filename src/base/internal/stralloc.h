@@ -96,12 +96,15 @@ typedef struct malloc_block_s {
 #endif
   unsigned int size;
   unsigned short ref;
+  unsigned short _pad;
+  unsigned int egc_count; /* cached EGC (grapheme cluster) count; 0 = not yet computed */
 } malloc_block_t;
 
 #define MSTR_BLOCK(x) (((malloc_block_t *)(x)) - 1)
 #define MSTR_EXTRA_REF(x) (MSTR_BLOCK(x)->extra_ref)
 #define MSTR_REF(x) (MSTR_BLOCK(x)->ref)
 #define MSTR_SIZE(x) (MSTR_BLOCK(x)->size)
+#define MSTR_EGC_COUNT(x) (MSTR_BLOCK(x)->egc_count)
 #define MSTR_UPDATE_SIZE(x, y) \
   SAFE(ADD_STRING_SIZE(y - MSTR_SIZE(x)); MSTR_BLOCK(x)->size = (y > UINT_MAX ? UINT_MAX : y);)
 
@@ -138,8 +141,10 @@ typedef struct block_s {
   unsigned int extra_ref;
 #endif
   /* these two must be last */
-  unsigned int size;   /* length of the string */
-  unsigned short refs; /* reference count    */
+  unsigned int size;      /* length of the string */
+  unsigned short refs;    /* reference count */
+  unsigned short _pad;
+  unsigned int egc_count; /* cached EGC (grapheme cluster) count; 0 = not yet computed */
 } block_t;
 
 static_assert(sizeof(malloc_block_t) == sizeof(block_t),

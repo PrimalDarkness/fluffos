@@ -2453,11 +2453,29 @@ void f_sizeof() {
       free_buffer(sp->u.buf);
       break;
     case T_STRING: {
-      EGCSmartIterator iter(sp->u.string, SVALUE_STRLEN(sp));
-      if (!iter.ok()) {
-        error("f_sizeof: Invalid UTF8 string!");
+      size_t byte_len = SVALUE_STRLEN(sp);
+      if (byte_len == 0) {
+        i = 0;
+      } else if (sp->subtype & STRING_COUNTED) {
+        unsigned int &cached = MSTR_EGC_COUNT(sp->u.string);
+        if (cached != 0) {
+          i = cached;
+        } else if (is_all_ascii(sp->u.string, byte_len)) {
+          i = cached = byte_len;
+        } else {
+          EGCSmartIterator iter(sp->u.string, byte_len);
+          if (!iter.ok()) error("f_sizeof: Invalid UTF8 string!");
+          i = cached = static_cast<unsigned int>(iter.count());
+        }
+      } else {
+        if (is_all_ascii(sp->u.string, byte_len)) {
+          i = byte_len;
+        } else {
+          EGCSmartIterator iter(sp->u.string, byte_len);
+          if (!iter.ok()) error("f_sizeof: Invalid UTF8 string!");
+          i = iter.count();
+        }
       }
-      i = iter.count();
       free_string_svalue(sp);
       break;
     }
