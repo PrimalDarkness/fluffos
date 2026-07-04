@@ -102,6 +102,11 @@ int32_t u8_egc_find_as_offset(EGCIterator &iter, const char *needle, size_t need
 // Return -2 if requested index is out of bounds
 // Return -1 if requested EGC is multi codepoint
 UChar32 u8_egc_index_as_single_codepoint(const char *src, int32_t src_len, int32_t index) {
+  if (is_all_ascii(src, src_len)) {
+    if (index < 0 || index >= src_len) return index < 0 ? -2 : 0;
+    return (UChar32)(unsigned char)src[index];
+  }
+
   UChar32 c = U_SENTINEL;
 
   EGCSmartIterator iter(src, src_len);
