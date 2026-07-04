@@ -958,6 +958,7 @@ static int SQLite3_execute(dbconn_t *c, const char *s) {
                           NULL) != SQLITE_OK) {
       sqlite3_free_table(result);
       sqlite3_finalize(c->SQLite3.results);
+      c->SQLite3.results = 0;
       return 0;
     }
 
